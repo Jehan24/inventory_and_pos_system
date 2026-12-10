@@ -1,0 +1,61 @@
+# API Design
+
+Base path `/api/v1`. JSON only. Swagger UI: `/api/docs`. Auth: `Authorization: Bearer <JWT>`.
+Error format (all errors): `{ "error": { "code": "NOT_FOUND", "message": "Product not found", "details": [...optional] } }`
+Codes: `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `FORBIDDEN`(403), `NOT_FOUND`(404), `CONFLICT`(409), `INTERNAL_ERROR`(500).
+
+## SRS §7.3 endpoints (all required)
+| # | Method | Path | FR | Milestone |
+|---|---|---|---|---|
+| 1 | POST | /auth/login | FR-01 | 2 |
+| 2 | GET | /products?search=&barcode= | FR-04, 11, 15 | 3 |
+| 3 | POST | /products | FR-04, 07 | 3 |
+| 4 | PATCH | /products/{id} | FR-04, 29 | 3 |
+| 5 | GET | /products/lookup/{barcode} | FR-06 | 3 |
+| 6 | GET, POST | /categories | FR-05 | 3 |
+| 7 | GET, POST | /suppliers | FR-05 | 3 |
+| 8 | POST | /stock/in | FR-08, 12 | 4 |
+| 9 | POST | /stock/adjustments | FR-09, 12, 13 | 4 |
+| 10 | GET | /stock/movements | FR-12 | 4 |
+| 11 | POST | /sales | FR-15, 19 | 5 |
+| 12 | PATCH | /sales/{id} (cart edit, hold, resume, discount) | FR-16, 17, 18, 20 | 5 |
+| 13 | GET | /sales/{id} | FR-15 | 5 |
+| 14 | POST | /sales/{id}/payments | FR-22, 23, 10 | 6 |
+| 15 | GET | /sales/{id}/receipt | FR-24 | 6 |
+| 16 | POST | /sales/{id}/void-requests | FR-21 | 5 |
+| 17 | PATCH | /void-requests/{id} | FR-21, 10 | 5 |
+| 18 | POST | /webhooks/payment | FR-23 | 6 |
+| 19 | POST | /shifts/open | FR-25 | 6 |
+| 20 | POST | /shifts/close | FR-25 | 6 |
+| 21 | GET | /reports/daily-sales?date= | FR-26 | 7 |
+| 22 | GET | /reports/inventory | FR-27 | 7 |
+| 23 | GET | /reports/top-products?from=&to= | FR-28 | 7 |
+| 24 | GET | /audit-logs | FR-29 | 7 |
+| 25 | POST | /users | FR-03 | 2 |
+| 26 | PATCH | /users/{id} | FR-03 | 2 |
+| 27 | GET, PATCH | /settings | FR-30 | 7 |
+
+## Additional endpoints (needed to satisfy FRs; not listed in SRS §7.3)
+| Method | Path | Reason | Milestone |
+|---|---|---|---|
+| GET | /auth/me | session bootstrap, role-based menu | 2 |
+| POST | /auth/refresh | sliding 15-min session (FR-02) | 2 |
+| GET | /users | staff list screen | 2 |
+| PATCH | /categories/{id}, /suppliers/{id} | edit/archive (FR-05) | 3 |
+| GET | /stock/levels | In/Low/Out status list with search+filter (FR-11) | 4 |
+| GET | /sales?status=HELD | held sales screen (FR-20) | 5 |
+| GET | /void-requests?status= | approvals screen | 5 |
+| GET, POST, PATCH | /discount-codes | FR-17/30 | 5 (read), 7 (manage) |
+| GET | /shifts/current | cashier shift state | 6 |
+| GET | /reports/*.csv / .pdf (or `?format=`) | export (FR-28) | 7 |
+| GET | /health | liveness + DB ping (public, no data) | 1 |
+| POST | /dev/payments/{ref}/simulate | dev-only: simulate PayMongo status callback (disabled when `PAYMENT_MODE=live`) | 6 |
+
+## External integrations (server-side adapters)
+| API | Mode | Behaviour |
+|---|---|---|
+| Payment (PayMongo) | `PAYMENT_MODE=simulation` default | Creates fake payment reference + checkout URL/QR payload; status resolved by simulate endpoint or signed webhook; 30 s wait then `PENDING` |
+| SMS (Semaphore) | `SMS_MODE=simulation` default | Logs to `sms_logs` as SENT without network; failure/timeouts (10 s) => `PENDING`, retried by scheduler |
+| Barcode (Open Food Facts) | real public API | `GET /api/v2/product/{barcode}.json`; result cached in `barcode_lookups`; failure => manual entry |
+
+Swagger: every controller uses `@ApiTags`, `@ApiBearerAuth`, `@ApiOperation`, and documents error responses.
