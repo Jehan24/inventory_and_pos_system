@@ -1,0 +1,445 @@
+// Inventory and POS System — database schema (MySQL 8)
+// Source: SRS v1.0 §7.4. Extra tables are marked (+) in docs/database_design.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── Enums ─────────────
+
+enum Role {
+  ADMIN
+  INVENTORY_STAFF
+  CASHIER
+}
+
+enum StockMovementType {
+  STOCK_IN
+  SALE
+  VOID
+  REFUND
+  ADJUSTMENT
+}
+
+enum AdjustmentReason {
+  DAMAGED
+  EXPIRED
+  LOST
+  COUNT_CORRECTION
+}
+
+enum SaleStatus {
+  OPEN
+  HELD
+  PENDING_PAYMENT
+  COMPLETED
+  VOIDED
+  REFUNDED
+}
+
+enum DiscountType {
+  SENIOR_CITIZEN
+  PWD
+  CODE
+}
+
+enum DiscountKind {
+  PERCENT
+  FIXED
+}
+
+enum PaymentMethod {
+  CASH
+  EWALLET
+  CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+}
+
+enum VoidRequestType {
+  VOID
+  REFUND
+}
+
+enum VoidRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+enum SmsStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// ───────────── Accounts ─────────────
+
+model User {
+  id                 Int       @id @default(autoincrement())
+  username           String    @unique @db.VarChar(50)
+  passwordHash       String    @map("password_hash") @db.VarChar(100)
+  fullName           String    @map("full_name") @db.VarChar(120)
+  role               Role
+  isActive           Boolean   @default(true) @map("is_active")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  lastLoginAt        DateTime? @map("last_login_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  sales             Sale[]
+  shifts            Shift[]
+  stockMovements    StockMovement[]
+  stockIns          StockIn[]
+  voidRequestsMade  VoidRequest[]   @relation("VoidRequestedBy")
+  voidRequestsDecided VoidRequest[] @relation("VoidDecidedBy")
+  auditLogs         AuditLog[]
+
+  @@map("users")
+}
+
+// ───────────── Catalog ─────────────
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique @db.VarChar(80)
+  archived  Boolean   @default(false)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Supplier {
+  id            Int       @id @default(autoincrement())
+  name          String    @unique @db.VarChar(120)
+  contactPerson String?   @map("contact_person") @db.VarChar(120)
+  phone         String?   @db.VarChar(30)
+  email         String?   @db.VarChar(120)
+  address       String?   @db.VarChar(255)
+  archived      Boolean   @default(false)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  products      Product[]
+  stockIns      StockIn[]
+
+  @@map("suppliers")
+}
+
+model Product {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(160)
+  barcode      String?  @unique @db.VarChar(32)
+  sku          String?  @unique @db.VarChar(50)
+  brand        String?  @db.VarChar(100)
+  size         String?  @db.VarChar(60)
+  categoryId   Int      @map("category_id")
+  supplierId   Int?     @map("supplier_id")
+  unit         String   @db.VarChar(20)
+  costPrice    Decimal  @map("cost_price") @db.Decimal(12, 2)
+  sellingPrice Decimal  @map("selling_price") @db.Decimal(12, 2)
+  stockQty     Int      @default(0) @map("stock_qty")
+  reorderLevel Int      @default(10) @map("reorder_level")
+  archived     Boolean  @default(false)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  category       Category        @relation(fields: [categoryId], references: [id])
+  supplier       Supplier?       @relation(fields: [supplierId], references: [id])
+  stockInItems   StockInItem[]
+  stockMovements StockMovement[]
+  saleItems      SaleItem[]
+  smsLogs        SmsLog[]
+
+  @@index([name])
+  @@index([categoryId])
+  @@index([archived])
+  @@map("products")
+}
+
+/// Cache of Barcode API results (SRS 7.2 API 3: "not requested again").
+model BarcodeLookup {
+  id        Int      @id @default(autoincrement())
+  barcode   String   @unique @db.VarChar(32)
+  name      String?  @db.VarChar(160)
+  brand     String?  @db.VarChar(100)
+  size      String?  @db.VarChar(60)
+  category  String?  @db.VarChar(100)
+  found     Boolean  @default(true)
+  fetchedAt DateTime @default(now()) @map("fetched_at")
+
+  @@map("barcode_lookups")
+}
+
+// ───────────── Inventory ─────────────
+
+model StockIn {
+  id           Int      @id @default(autoincrement())
+  referenceNo  String   @unique @map("reference_no") @db.VarChar(20)
+  supplierId   Int      @map("supplier_id")
+  deliveryDate DateTime @map("delivery_date") @db.Date
+  note         String?  @db.VarChar(255)
+  createdById  Int      @map("created_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  supplier       Supplier        @relation(fields: [supplierId], references: [id])
+  createdBy      User            @relation(fields: [createdById], references: [id])
+  items          StockInItem[]
+  stockMovements StockMovement[]
+
+  @@index([deliveryDate])
+  @@map("stock_ins")
+}
+
+model StockInItem {
+  id        Int     @id @default(autoincrement())
+  stockInId Int     @map("stock_in_id")
+  productId Int     @map("product_id")
+  quantity  Int
+  unitCost  Decimal @map("unit_cost") @db.Decimal(12, 2)
+
+  stockIn StockIn @relation(fields: [stockInId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([stockInId])
+  @@index([productId])
+  @@map("stock_in_items")
+}
+
+model StockMovement {
+  id           Int               @id @default(autoincrement())
+  productId    Int               @map("product_id")
+  type         StockMovementType
+  /// Signed: positive increases stock, negative decreases.
+  quantity     Int
+  balanceAfter Int               @map("balance_after")
+  reason       AdjustmentReason?
+  note         String?           @db.VarChar(255)
+  referenceNo  String            @map("reference_no") @db.VarChar(30)
+  userId       Int               @map("user_id")
+  saleId       Int?              @map("sale_id")
+  stockInId    Int?              @map("stock_in_id")
+  createdAt    DateTime          @default(now()) @map("created_at")
+
+  product Product  @relation(fields: [productId], references: [id])
+  user    User     @relation(fields: [userId], references: [id])
+  sale    Sale?    @relation(fields: [saleId], references: [id])
+  stockIn StockIn? @relation(fields: [stockInId], references: [id])
+
+  @@index([productId, createdAt])
+  @@index([type])
+  @@index([referenceNo])
+  @@map("stock_movements")
+}
+
+// ───────────── Sales ─────────────
+
+model DiscountCode {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique @db.VarChar(30)
+  description String?      @db.VarChar(120)
+  kind        DiscountKind
+  value       Decimal      @db.Decimal(12, 2)
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  sales       Sale[]
+
+  @@map("discount_codes")
+}
+
+model Sale {
+  id               Int          @id @default(autoincrement())
+  transactionNo    String       @unique @map("transaction_no") @db.VarChar(20)
+  status           SaleStatus   @default(OPEN)
+  cashierId        Int          @map("cashier_id")
+  shiftId          Int?         @map("shift_id")
+  subtotal         Decimal      @default(0) @db.Decimal(12, 2)
+  discountType     DiscountType? @map("discount_type")
+  discountCodeId   Int?         @map("discount_code_id")
+  discountIdNumber String?      @map("discount_id_number") @db.VarChar(50)
+  discountAmount   Decimal      @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  vatRate          Decimal      @default(12) @map("vat_rate") @db.Decimal(5, 2)
+  vatAmount        Decimal      @default(0) @map("vat_amount") @db.Decimal(12, 2)
+  total            Decimal      @default(0) @db.Decimal(12, 2)
+  heldAt           DateTime?    @map("held_at")
+  completedAt      DateTime?    @map("completed_at")
+  voidedAt         DateTime?    @map("voided_at")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  cashier        User            @relation(fields: [cashierId], references: [id])
+  shift          Shift?          @relation(fields: [shiftId], references: [id])
+  discountCode   DiscountCode?   @relation(fields: [discountCodeId], references: [id])
+  items          SaleItem[]
+  payments       Payment[]
+  voidRequests   VoidRequest[]
+  stockMovements StockMovement[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([cashierId, createdAt])
+  @@index([shiftId])
+  @@map("sales")
+}
+
+model SaleItem {
+  id          Int     @id @default(autoincrement())
+  saleId      Int     @map("sale_id")
+  productId   Int     @map("product_id")
+  /// Snapshots so later edits never change history.
+  productName String  @map("product_name") @db.VarChar(160)
+  barcode     String? @db.VarChar(32)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(12, 2)
+  unitCost    Decimal @map("unit_cost") @db.Decimal(12, 2)
+  quantity    Int
+  lineTotal   Decimal @map("line_total") @db.Decimal(12, 2)
+
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([saleId])
+  @@index([productId])
+  @@map("sale_items")
+}
+
+model Payment {
+  id          Int           @id @default(autoincrement())
+  saleId      Int           @map("sale_id")
+  method      PaymentMethod
+  amount      Decimal       @db.Decimal(12, 2)
+  tendered    Decimal?      @db.Decimal(12, 2)
+  changeGiven Decimal?      @map("change_given") @db.Decimal(12, 2)
+  status      PaymentStatus @default(PENDING)
+  /// Provider's payment reference ONLY — never card/wallet details (NFR-06).
+  providerRef String?       @unique @map("provider_ref") @db.VarChar(100)
+  checkoutUrl String?       @map("checkout_url") @db.VarChar(500)
+  failureReason String?     @map("failure_reason") @db.VarChar(255)
+  confirmedAt DateTime?     @map("confirmed_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  sale Sale @relation(fields: [saleId], references: [id])
+
+  @@index([saleId])
+  @@index([status])
+  @@map("payments")
+}
+
+model VoidRequest {
+  id            Int               @id @default(autoincrement())
+  saleId        Int               @map("sale_id")
+  type          VoidRequestType
+  reason        String            @db.VarChar(255)
+  status        VoidRequestStatus @default(PENDING)
+  requestedById Int               @map("requested_by_id")
+  decidedById   Int?              @map("decided_by_id")
+  decisionNote  String?           @map("decision_note") @db.VarChar(255)
+  createdAt     DateTime          @default(now()) @map("created_at")
+  decidedAt     DateTime?         @map("decided_at")
+
+  sale        Sale  @relation(fields: [saleId], references: [id])
+  requestedBy User  @relation("VoidRequestedBy", fields: [requestedById], references: [id])
+  decidedBy   User? @relation("VoidDecidedBy", fields: [decidedById], references: [id])
+
+  @@index([status])
+  @@index([saleId])
+  @@map("void_requests")
+}
+
+// ───────────── Shifts ─────────────
+
+model Shift {
+  id           Int         @id @default(autoincrement())
+  cashierId    Int         @map("cashier_id")
+  status       ShiftStatus @default(OPEN)
+  openingCash  Decimal     @map("opening_cash") @db.Decimal(12, 2)
+  countedCash  Decimal?    @map("counted_cash") @db.Decimal(12, 2)
+  expectedCash Decimal?    @map("expected_cash") @db.Decimal(12, 2)
+  difference   Decimal?    @db.Decimal(12, 2)
+  openedAt     DateTime    @default(now()) @map("opened_at")
+  closedAt     DateTime?   @map("closed_at")
+
+  cashier User   @relation(fields: [cashierId], references: [id])
+  sales   Sale[]
+
+  @@index([cashierId, status])
+  @@map("shifts")
+}
+
+// ───────────── Notifications / Audit / Settings ─────────────
+
+model SmsLog {
+  id                Int       @id @default(autoincrement())
+  productId         Int?      @map("product_id")
+  /// Calendar day of the alert; with productId enforces "one alert per product per day" (FR-13).
+  alertDate         DateTime? @map("alert_date") @db.Date
+  toNumber          String    @map("to_number") @db.VarChar(20)
+  message           String    @db.VarChar(320)
+  status            SmsStatus @default(PENDING)
+  providerMessageId String?   @map("provider_message_id") @db.VarChar(100)
+  attempts          Int       @default(0)
+  lastError         String?   @map("last_error") @db.VarChar(255)
+  sentAt            DateTime? @map("sent_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@unique([productId, alertDate])
+  @@index([status])
+  @@map("sms_logs")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?     @map("user_id")
+  action    String   @db.VarChar(50)
+  entity    String?  @db.VarChar(50)
+  entityId  String?  @map("entity_id") @db.VarChar(50)
+  details   Json?
+  ipAddress String?  @map("ip_address") @db.VarChar(45)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+/// Single-row table (id = 1).
+model Setting {
+  id                  Int      @id @default(1)
+  storeName           String   @default("My Store") @map("store_name") @db.VarChar(120)
+  vatRate             Decimal  @default(12) @map("vat_rate") @db.Decimal(5, 2)
+  defaultReorderLevel Int      @default(10) @map("default_reorder_level")
+  smsAlertNumber      String?  @map("sms_alert_number") @db.VarChar(20)
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
+
+/// Atomic counters for transaction / reference numbers, e.g. key "SALE-2026".
+model Sequence {
+  key   String @id @db.VarChar(40)
+  value Int    @default(0)
+
+  @@map("sequences")
+}
