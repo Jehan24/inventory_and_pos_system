@@ -12,6 +12,8 @@ export const ALL_ROLES: Role[] = ['ADMIN', 'INVENTORY_STAFF', 'CASHIER'];
 export const NAV: { href: string; label: string; roles: Role[] }[] = [
   { href: '/dashboard', label: 'Dashboard', roles: ALL_ROLES },
   { href: '/admin/users', label: 'Staff Accounts', roles: ['ADMIN'] },
-  // Milestone 3+: Products, Categories & Suppliers, Stock-In, Stock Adjustment, Stock Levels,
+  { href: '/inventory/products', label: 'Products', roles: ['ADMIN', 'INVENTORY_STAFF'] },
+  { href: '/inventory/categories-suppliers', label: 'Categories & Suppliers', roles: ['ADMIN', 'INVENTORY_STAFF'] },
+  // Milestone 4+: Stock-In, Stock Adjustment, Stock Levels,
   // Stock Movement, POS Sale, Held Sales, Shift, Approvals, Reports, Audit Log, Settings
 ];

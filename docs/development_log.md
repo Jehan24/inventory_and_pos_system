@@ -2,6 +2,23 @@
 
 Newest first. One entry per session/milestone.
 
+## 2026-12-11 — Session 2 — Milestone 3 (Products, FR-04..07)
+**Done**
+- `categories`, `suppliers`, `products` modules (list/create/patch, archive/restore, Zod schemas, roles, Swagger).
+- FR-07: unique barcode and SKU with clear 409 codes `DUPLICATE_BARCODE` / `DUPLICATE_SKU`; at least one of barcode/SKU required; barcode = 8-14 digits, SKU uppercased.
+- Products list: search (name/barcode/SKU/brand), exact `barcode` filter (for POS scan), category/supplier filter, pagination, archived toggle. Cashiers: non-archived only, **no cost price**.
+- Price changes audited (`PRICE_CHANGE`), also `PRODUCT_CREATED/UPDATED/ARCHIVED/RESTORED`.
+- `BarcodeModule` (FR-06): gateway interface + Open Food Facts adapter (8 s timeout), `barcode_lookups` cache (hits kept, misses 7 days), existing-product warning, never fails the request when the provider is down (NFR-08).
+- Seed: 6 default categories. SQL file for the stock CHECK constraint (`prisma/sql/products_stock_check.sql`).
+- Frontend: Products page (search, filter, paging, create/edit dialog with barcode scan/lookup, archive/restore) and Categories & Suppliers page; `errorMessage()` helper, `formatPeso()`.
+- Tests: products, categories, barcode service, Open Food Facts gateway, product schemas.
+
+**Not verified:** still not compiled/run in the authoring environment.
+
+**Manual step for you:** create the CHECK-constraint migration (system_overview §15 step 1).
+
+**Next:** Milestone 4 (inventory control).
+
 ## 2026-12-10 — Session 1 (cont.) — Milestone 2 (Authentication, FR-01..03)
 **Done**
 - Global `JwtAuthGuard` + `RolesGuard` (default deny), decorators `@Public @Roles @AnyRole @CurrentUser @ClientIp`.

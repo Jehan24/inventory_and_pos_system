@@ -6,8 +6,8 @@ Each milestone ends with: tests passing, `feature_tracking.md` + `system_overvie
 |---|---|---|---|---|
 | 1 | Project setup: git, Prisma schema + client, NestJS, Next.js, docs | — | `feat: initialize project structure` | Done |
 | 2 | Auth: login, JWT, bcrypt, roles guard, 15-min session, staff accounts, seed admin | FR-01..03 | `feat(auth): implement JWT authentication and role management` | **Done (needs local verification)** |
-| 3 | Products, categories, suppliers, barcode lookup, uniqueness, CHECK migration | FR-04..07 | `feat(products): implement product catalog management` | **Next** |
-| 4 | Stock-in, adjustments, deduct/restore service, levels, movements, SMS low-stock | FR-08..14 | `feat(inventory): implement stock management module` | Pending |
+| 3 | Products, categories, suppliers, barcode lookup, uniqueness, CHECK migration | FR-04..07 | `feat(products): implement product catalog management` | **Done (needs local verification)** |
+| 4 | Stock-in, adjustments, deduct/restore service, levels, movements, SMS low-stock | FR-08..14 | `feat(inventory): implement stock management module` | **Next** |
 | 5 | Cart, scan/search, qty edits, discounts, totals, SL numbers, hold/resume, void/refund requests | FR-15..21 | `feat(pos): implement complete sales workflow` | Pending |
 | 6 | Cash + e-wallet/card payments, webhook, receipts/reprint, shifts | FR-22..25 | `feat(payments): implement checkout and receipt system` | Pending |
 | 7 | Reports, CSV/PDF export, audit log views, settings, discount codes admin | FR-26..30 | `feat(admin): implement reports audit logs and settings` | Pending |

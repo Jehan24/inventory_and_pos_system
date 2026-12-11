@@ -4,18 +4,18 @@ Base path `/api/v1`. JSON only. Swagger UI: `/api/docs`. Auth: `Authorization: B
 Error format (all errors): `{ "error": { "code": "NOT_FOUND", "message": "Product not found", "details": [...optional] } }`
 Codes: `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `FORBIDDEN`(403), `NOT_FOUND`(404), `CONFLICT`(409), `INTERNAL_ERROR`(500).
 
-Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`; 403: `ACCOUNT_DEACTIVATED`.
+Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, `DUPLICATE_BARCODE`, `DUPLICATE_SKU`, `DUPLICATE_NAME`, `CATEGORY_IN_USE`; 403: `ACCOUNT_DEACTIVATED`.
 
 ## SRS §7.3 endpoints (all required)
 | # | Method | Path | FR | Milestone |
 |---|---|---|---|---|
 | 1 | POST | /auth/login | FR-01 | 2 (done) |
-| 2 | GET | /products?search=&barcode= | FR-04, 11, 15 | 3 |
-| 3 | POST | /products | FR-04, 07 | 3 |
-| 4 | PATCH | /products/{id} | FR-04, 29 | 3 |
-| 5 | GET | /products/lookup/{barcode} | FR-06 | 3 |
-| 6 | GET, POST | /categories | FR-05 | 3 |
-| 7 | GET, POST | /suppliers | FR-05 | 3 |
+| 2 | GET | /products?search=&barcode= | FR-04, 11, 15 | 3 (done) |
+| 3 | POST | /products | FR-04, 07 | 3 (done) |
+| 4 | PATCH | /products/{id} | FR-04, 29 | 3 (done) |
+| 5 | GET | /products/lookup/{barcode} | FR-06 | 3 (done) |
+| 6 | GET, POST | /categories | FR-05 | 3 (done) |
+| 7 | GET, POST | /suppliers | FR-05 | 3 (done) |
 | 8 | POST | /stock/in | FR-08, 12 | 4 |
 | 9 | POST | /stock/adjustments | FR-09, 12, 13 | 4 |
 | 10 | GET | /stock/movements | FR-12 | 4 |
@@ -46,7 +46,8 @@ Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`; 
 | POST | /auth/change-password | forced change after create/reset | 2 (done) |
 | GET | /users/{id} | edit form | 2 (done) |
 | GET | /users | staff list screen | 2 (done) |
-| PATCH | /categories/{id}, /suppliers/{id} | edit/archive (FR-05) | 3 |
+| PATCH | /categories/{id}, /suppliers/{id} | edit/archive (FR-05) | 3 (done) |
+| GET | /products/{id} | single product | 3 (done) |
 | GET | /stock/levels | In/Low/Out status list with search+filter (FR-11) | 4 |
 | GET | /sales?status=HELD | held sales screen (FR-20) | 5 |
 | GET | /void-requests?status= | approvals screen | 5 |
@@ -62,5 +63,7 @@ Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`; 
 | Payment (PayMongo) | `PAYMENT_MODE=simulation` default | Creates fake payment reference + checkout URL/QR payload; status resolved by simulate endpoint or signed webhook; 30 s wait then `PENDING` |
 | SMS (Semaphore) | `SMS_MODE=simulation` default | Logs to `sms_logs` as SENT without network; failure/timeouts (10 s) => `PENDING`, retried by scheduler |
 | Barcode (Open Food Facts) | real public API | `GET /api/v2/product/{barcode}.json`; result cached in `barcode_lookups`; failure => manual entry |
+
+Money values in responses are strings with 2 decimals (e.g. `"25.00"`); in requests they are numbers.
 
 Swagger: every controller uses `@ApiTags`, `@ApiBearerAuth`, `@ApiOperation`, and documents error responses.

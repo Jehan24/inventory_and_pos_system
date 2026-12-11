@@ -1,6 +1,6 @@
 # System Overview (AI HANDOFF FILE — read this first, update after every milestone)
 
-_Last updated: 2026-12-10 · Session 1 · End of Milestone 2_
+_Last updated: 2026-12-11 · Session 2 · End of Milestone 3_
 
 ## 1. Project Summary
 Web-based **Inventory and POS System** for a small Philippine retail store (grocery/minimart). One system joins the cash counter and stock room: cashiers scan items, apply discounts, take cash or e-wallet/card payments, print receipts; stock updates automatically; the owner gets SMS low-stock alerts, approves voids/refunds, and views reports. Academic project: Group 6, BSIT 1-3 Ladderized, *System Integration and Architecture 1*. Requirements: `Group6_BRD.pdf` v1.0 (Nov 26 2026) and `SRS_Inventory_and_POS_System.pdf` v1.0 (Nov 21 2026) — these are the source of truth; never drop a requirement.
@@ -29,28 +29,30 @@ inventory-pos/
    │     ├─ config/env.ts            Zod env schema
    │     ├─ prisma/                  global PrismaService
    │     ├─ common/                  guards (jwt, roles), decorators, filters, pipes, PasswordService, shared Zod schemas
-   │     ├─ modules/                 audit/, auth/, users/   (prisma/seed.ts seeds admin + settings + codes)
+   │     ├─ modules/                 audit/, auth/, users/, categories/, suppliers/, products/, barcode/
+   │     │                           (prisma/seed.ts: admin, settings, discount codes, categories; prisma/sql/: CHECK constraint)
    │     └─ health/                  GET /api/v1/health
    └─ web/                 Next.js
-      └─ src/app (login, change-password, (app)/dashboard, (app)/admin/users), components (auth-provider, ui/*), hooks/use-users.ts, lib (api, session, roles, validation)
+      └─ src/app (login, change-password, (app)/dashboard, (app)/admin/users), components (auth-provider, ui/*), app/(app)/inventory/{products,categories-suppliers}, hooks (use-users, use-catalog, use-products), lib (api, session, roles, validation)
 ```
 Module convention for new features: see `architecture.md` §3 (`src/modules/<feature>/...`).
 
 ## 6. Feature Status
-Per-FR status lives in `feature_tracking.md`. Summary: **M1 (setup) and M2 (FR-01, FR-02, FR-03) written; FR-04..FR-30 Not started.** Nothing has been run locally yet (see Known Issues 1).
+Per-FR status lives in `feature_tracking.md`. Summary: **M1 (setup), M2 (FR-01..03), M3 (FR-04..07) written; FR-08..FR-30 Not started.** Nothing has been compiled/run by the AI (see Known Issues 1).
 
 ## 7. Completed Features
 - M1: monorepo, git, docker MySQL, env validation, full Prisma schema, Nest bootstrap (Swagger, Helmet, CORS, SRS error format, Zod pipe), health endpoint.
+- M3: categories, suppliers, products (search/filter/paginate, create/edit/archive/restore, unique barcode+SKU, price-change audit, cashier cost hiding), barcode lookup (Open Food Facts adapter + cache + fallback), frontend Products and Categories & Suppliers pages, seed categories, tests.
 - M2: JWT auth (login/refresh/me/logout/change-password), global JwtAuthGuard + RolesGuard (default deny), staff account management (FR-03) with last-admin/self-protection, audit service, seed script, bcrypt (bcryptjs), login throttling; frontend login, forced password change, protected role-based shell, 15-min idle logout + sliding refresh, Staff Accounts page; unit tests.
 
 ## 8. Pending Features
-FR-04..FR-30. Next: Milestone 3 (FR-04..07). Cross-milestone dependencies: `milestone_plan.md`.
+FR-08..FR-30. Next: Milestone 4 (FR-08..14). Cross-milestone dependencies: `milestone_plan.md`.
 
 ## 9. Database Tables (schema.prisma — 18 models)
 users, categories, suppliers, products, barcode_lookups(+), stock_ins(+), stock_in_items(+), stock_movements, discount_codes(+), sales, sale_items, payments, void_requests, shifts, sms_logs, audit_logs, settings, sequences(+). Details/ERD: `database_design.md`. **No migration has been generated yet** (no DB access in session 1) — first run `npm run db:migrate -- --name init` and commit the generated `prisma/migrations/`.
 
 ## 10. API Endpoints
-Implemented (`/api/v1`): `GET /health` (public) · `POST /auth/login` (public, 10/min/IP) · `POST /auth/refresh` · `GET /auth/me` · `POST /auth/logout` · `POST /auth/change-password` · `GET /users` · `GET /users/{id}` · `POST /users` · `PATCH /users/{id}` (users = ADMIN only).
+Implemented (`/api/v1`): `GET /health` (public) · auth: `POST /auth/login` (public, 10/min/IP), `/auth/refresh`, `GET /auth/me`, `/auth/logout`, `/auth/change-password` · users (ADMIN): `GET/POST /users`, `GET/PATCH /users/{id}` · categories & suppliers (ADMIN, INVENTORY): `GET/POST /categories`, `PATCH /categories/{id}`, `GET/POST /suppliers`, `PATCH /suppliers/{id}` · products: `GET /products` + `GET /products/{id}` (all roles), `POST /products`, `PATCH /products/{id}` (ADMIN, INVENTORY), `GET /products/lookup/{barcode}` (ADMIN, INVENTORY).
 Planned: `api_design.md`.
 
 ## 11. Authentication Flow (implemented in M2)
@@ -95,20 +97,24 @@ Planned: `api_design.md`.
 12. Throttling is in-memory per process and keyed by IP; behind a reverse proxy set `trust proxy` at deploy (M9).
 13. Last-admin check is not race-proof under concurrent requests (acceptable for 1 owner).
 14. SRS says "bcrypt"; implemented with `bcryptjs` (same algorithm/hash format, no native build). Swap in `PasswordService` if the instructor requires the native package.
+15. **CHECK constraint migration is manual** (`database_design.md` last section). Until applied, the DB does not enforce `stock_qty >= 0` (service-level conditional updates in M4 still must).
+16. Open Food Facts category text is only a hint (not mapped to local categories). Quantities/stock cannot be set when creating a product (always 0) — by design, stock only moves via movements.
+17. Products list uses `LIKE %x%` search (fine for hundreds of products; revisit if >50k).
 
 ## 14. Current Milestone
-**Milestone 2 — complete (unverified locally).** Commit: `feat(auth): implement JWT authentication and role management`. Previous: M1 commits.
+**Milestone 3 — complete (unverified locally).** Commit: `feat(products): implement product catalog management`. Previous: M1, M2.
 
-## 15. Next Tasks (Milestone 3 — Products, FR-04..07)
-**Milestone 3 — Products (FR-04..07):**
-1. First: install, generate, migrate (`init`), `npm run prisma:seed`, `npm test`; log in as `admin` / `Admin@12345`, change password; commit the migration.
-2. Hand-written migration adding `CHECK (stock_qty >= 0)` on `products` (see `database_design.md`).
-3. Modules `categories`, `suppliers`, `products` (list/search/barcode filter, create, patch/archive), Zod schemas, `@Roles(ADMIN, INVENTORY_STAFF)` (GET /products: all roles, cashier sees non-archived only).
-4. FR-07: unique barcode/SKU (409 with clear message), at least one of barcode/SKU required; barcode normalization (trim, digits).
-5. `BarcodeModule`: `BarcodeGateway` interface + Open Food Facts implementation with 5–10 s timeout, `barcode_lookups` cache (also cache "not found"), `GET /products/lookup/{barcode}` returns `{found, name, brand, size, category}`; failure => `found:false` (manual entry, NFR-08).
-6. Audit `PRICE_CHANGE` (cost or selling price change), `PRODUCT_ARCHIVED`.
-7. Frontend: Products table (search, category filter, archived toggle), product form modal with barcode lookup button, Categories & Suppliers pages; add menu items for Admin + Inventory.
-8. Tests + docs + commit `feat(products): implement product catalog management`.
+## 15. Next Tasks (Milestone 4 — Inventory control, FR-08..14)
+**Milestone 4 — Inventory control (FR-08..14):**
+1. Housekeeping first: install, `npm run db:generate`, `npm run prisma:seed`, `npm test`; create the CHECK migration (see `database_design.md`); commit.
+2. `InventoryModule`: `StockService` (single place that changes `products.stock_qty`): `increase()`, `decrease()` using conditional `UPDATE ... WHERE stock_qty >= n` inside a caller-supplied `tx`, always writing a `stock_movements` row (`balanceAfter`, `referenceNo`, `userId`). Methods for sale deduct / void restore (FR-10) — wired to sales in M5/M6.
+3. FR-08 `POST /stock/in` (INVENTORY only per SRS): supplier, deliveryDate, items[{productId, quantity>0, unitCost}], note; reference `SI-YYYY-000001` from `sequences`; one transaction; reject archived/unknown products; decide whether to update `products.costPrice` (open decision, default: no).
+4. FR-09 `POST /stock/adjustments` (ADMIN, INVENTORY): productId, reason enum (DAMAGED/EXPIRED/LOST/COUNT_CORRECTION), signed quantity or counted quantity, required note; audit `STOCK_ADJUSTMENT`; cannot go below 0.
+5. FR-11 `GET /stock/levels` (all roles): status In Stock / Low (<= reorderLevel, >0) / Out (0), search + filter by status/category; FR-12 `GET /stock/movements` (ADMIN, INVENTORY): filter product, type, date range, paginated.
+6. FR-13 `SmsModule`: `SmsGateway` interface + simulation + Semaphore adapter, 10 s timeout, `sms_logs` with unique (productId, alertDate), retry job (`@nestjs/schedule`) for PENDING; triggered after adjustments (sale trigger added in M6). Number from `settings.smsAlertNumber`.
+7. FR-14 helper `StockService.checkAvailability(items)` returning warnings/blocks; enforced by cart endpoints in M5.
+8. Frontend: Stock-In form, Stock Adjustment form, Stock Levels (green/orange/red labels per SRS 7.1, search/filter), Stock Movement table; cashier gets Stock Levels only.
+9. Tests (concurrency-minded unit tests, negative-stock refusal, SMS once per day), docs, commit `feat(inventory): implement stock management module`.
 
 ## 16. Development Decisions
 - D1 NestJS+Next.js despite SRS §5.2 (owner mandate).
@@ -130,6 +136,12 @@ Planned: `api_design.md`.
 - D17 Usernames are stored lowercase; unique.
 - D18 Native `<select>`, no animation libs; Dialog = Radix primitive without animation classes.
 - D19 Audit rows written inside the caller's DB transaction (`AuditService.log(entry, tx)`).
+- D20 Product creation never sets stock; `stock_qty` changes only via `StockService` (M4) so every change has a movement row.
+- D21 Cashiers get products without `costPrice` (server-side removal), and never see archived products.
+- D22 Barcode: digits only, 8-14 chars; SKU: uppercase `[A-Z0-9._-]`. Either one is required.
+- D23 Barcode lookup never errors for provider problems: always 200 with `found:false` + message (NFR-08). Misses cached 7 days; hits cached permanently.
+- D24 Category cannot be archived while active products use it; suppliers can be archived anytime.
+- D25 Price/stock-sensitive money in API responses is a 2-decimal string; requests use numbers (max 2 decimals).
 
 ## 17. How To Continue Development
 1. Read this file, then `milestone_plan.md` and `feature_tracking.md`.

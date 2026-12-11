@@ -67,3 +67,16 @@ Daily `mysqldump` (documented in M9); records kept >= 3 years (SRS 7.4) — no p
 - Sale line items snapshot name/barcode/price so later price edits never alter history.
 - Sale statuses: `OPEN` (+, active cart, internal), `HELD`, `PENDING_PAYMENT`, `COMPLETED`, `VOIDED`, `REFUNDED` (SRS 7.1 lists the last five).
 - Stock is only deducted when a sale becomes `COMPLETED` (SRS 7.2: "Stock is deducted only after the payment is confirmed"). Held/open carts do not reserve stock.
+
+## Applying the stock CHECK constraint (do this once, Milestone 3)
+Prisma cannot model CHECK constraints, so create an empty migration and paste the SQL:
+```bash
+cd apps/api
+npx prisma migrate dev --create-only --name stock_qty_check
+# open prisma/migrations/<timestamp>_stock_qty_check/migration.sql and paste the contents of prisma/sql/products_stock_check.sql
+npx prisma migrate dev          # applies it
+```
+If Prisma answers "Already in sync" and creates no folder, apply it directly instead:
+`npx prisma db execute --file prisma/sql/products_stock_check.sql --schema prisma/schema.prisma`
+(then fresh databases must run that command again after `migrate deploy`).
+Verify: `INSERT`/`UPDATE products SET stock_qty = -1` must fail with "Check constraint 'chk_products_stock_nonneg' is violated".

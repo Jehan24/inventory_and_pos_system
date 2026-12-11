@@ -20,6 +20,7 @@ export const envSchema = z.object({
   SEMAPHORE_SENDER_NAME: z.string().optional().default(''),
   OPEN_FOOD_FACTS_BASE_URL: z.string().url().default('https://world.openfoodfacts.org'),
 
+  BARCODE_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
   PAYMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
   SMS_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
 });

@@ -9,7 +9,7 @@ Roles: `ADMIN` (Admin/Owner), `INVENTORY_STAFF`, `CASHIER`. Customers do not use
 | GET /auth/me, POST /auth/refresh, /auth/logout, /auth/change-password (+) | Y | Y | Y | any active user |
 | POST /users, PATCH /users/{id} | Y | | | FR-03 |
 | GET /users (+) | Y | | | |
-| GET /products | Y | Y | Y | cashier: read-only, non-archived |
+| GET /products, GET /products/{id} | Y | Y | Y | cashier: non-archived only, **cost price hidden** |
 | POST /products, PATCH /products/{id} | Y | Y | | archive via PATCH |
 | GET /products/lookup/{barcode} | Y | Y | | FR-06 |
 | GET, POST /categories, /suppliers | Y | Y | | PATCH (+) for edit/archive |

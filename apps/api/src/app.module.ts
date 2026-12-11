@@ -8,6 +8,10 @@ import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BarcodeModule } from './modules/barcode/barcode.module';
+import { CategoriesModule } from './modules/categories/categories.module';
+import { ProductsModule } from './modules/products/products.module';
+import { SuppliersModule } from './modules/suppliers/suppliers.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -19,8 +23,12 @@ import { PrismaModule } from './prisma/prisma.module';
     AuditModule,
     AuthModule,
     UsersModule,
+    CategoriesModule,
+    SuppliersModule,
+    ProductsModule,
+    BarcodeModule,
     HealthModule,
-    // Milestone 3+: ProductsModule, CategoriesModule, SuppliersModule, ...
+    // Milestone 4+: InventoryModule (stock-in, adjustments, movements), SmsModule, ...
   ],
   providers: [
     // Order matters: authenticate first, then authorize. Applies to EVERY route (NFR-05).

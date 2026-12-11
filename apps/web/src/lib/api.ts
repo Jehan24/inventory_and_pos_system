@@ -40,3 +40,14 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+
+/** Human-readable text for any error, including field-level validation details from the API. */
+export function errorMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (Array.isArray(e.details) && e.details.length > 0) {
+      return e.details.map((d: { message?: string }) => d.message).filter(Boolean).join('. ');
+    }
+    return e.message;
+  }
+  return 'Cannot reach the server. Please try again.';
+}

@@ -9,10 +9,10 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | FR-01 | Accounts & Access | Login with username/password; role-based screens and menus | BR-01 | 2 | Done (needs local verification) |
 | FR-02 | Accounts & Access | Auto logout after 15 min inactivity | BR-01 | 2 | Done (needs local verification) |
 | FR-03 | Accounts & Access | Admin creates/edits/deactivates/resets staff, assigns role | BR-01 | 2 | Done (needs local verification) |
-| FR-04 | Product Mgmt | Add/edit/archive products (name, barcode/SKU, category, unit, cost, price, reorder level) | BR-02 | 3 | Not started |
-| FR-05 | Product Mgmt | Add/edit/archive categories and suppliers | BR-02 | 3 | Not started |
-| FR-06 | Product Mgmt | Barcode API lookup pre-fills name/brand/size; manual fallback | BR-02 | 3 | Not started |
-| FR-07 | Product Mgmt | No duplicate barcode or SKU | BR-02 | 3 | Not started |
+| FR-04 | Product Mgmt | Add/edit/archive products (name, barcode/SKU, category, unit, cost, price, reorder level) | BR-02 | 3 | Done (needs local verification) |
+| FR-05 | Product Mgmt | Add/edit/archive categories and suppliers | BR-02 | 3 | Done (needs local verification) |
+| FR-06 | Product Mgmt | Barcode API lookup pre-fills name/brand/size; manual fallback | BR-02 | 3 | Done (needs local verification) |
+| FR-07 | Product Mgmt | No duplicate barcode or SKU | BR-02 | 3 | Done (needs local verification) |
 | FR-08 | Inventory | Stock-in (supplier, date, items, qty, cost) increases stock | BR-03 | 4 | Not started |
 | FR-09 | Inventory | Stock adjustment with required reason + note | BR-03 | 4 | Not started |
 | FR-10 | Inventory | Auto deduct on completed sale; restore on void/refund | BR-04 | 4 (service) / 6 (wired) | Not started |
@@ -42,7 +42,7 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | BR | Business requirement | Priority | Linked FR | Status |
 |---|---|---|---|---|
 | BR-01 | Authorized staff only; owner controls access | Must | FR-01,02,03 | Done (needs local verification) |
-| BR-02 | One accurate product list (barcodes, prices, categories, suppliers) | Must | FR-04..07 | Not started |
+| BR-02 | One accurate product list (barcodes, prices, categories, suppliers) | Must | FR-04..07 | Done (needs local verification) |
 | BR-03 | Record deliveries and stock corrections | Must | FR-08,09,12 | Not started |
 | BR-04 | Stock updates automatically; see available/low/out | Must | FR-10,11,12,14 | Not started |
 | BR-05 | Owner warned before stock-out | Should | FR-13 | Not started |
@@ -71,7 +71,7 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | NFR-05 | JWT on all but login/webhook; role check per endpoint; HTTPS | **Global JwtAuthGuard + RolesGuard done M2** (health also public); HTTPS at deploy (M9) |
 | NFR-06 | No card/wallet data stored; RA 10173 | Only provider reference stored (M6) |
 | NFR-07 | 5-item cash sale <2 min; keyboard+scanner usable; tablet | POS UI (M5/M6) |
-| NFR-08 | External API failure doesn't stop core flow | Adapters + fallbacks (M3,M4,M6) |
+| NFR-08 | External API failure doesn't stop core flow | Adapters + fallbacks (**barcode done M3**; M4, M6) |
 | NFR-09 | Sale+payment+stock atomic; stock never negative | $transaction + CHECK (M3/M4/M6) |
 | NFR-10 | 95% availability; daily DB backup | Backup script/doc (M9) |
 | NFR-11 | Extensible payment methods/terminals/discount types | Enums + discount_codes table; adapter interfaces (M1+) |

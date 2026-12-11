@@ -36,6 +36,9 @@ async function main(): Promise<void> {
   for (const c of codes) {
     await prisma.discountCode.upsert({ where: { code: c.code }, update: {}, create: c });
   }
+  for (const name of ['Beverages', 'Canned Goods', 'Snacks', 'Instant Noodles', 'Household', 'Personal Care']) {
+    await prisma.category.upsert({ where: { name }, update: {}, create: { name } });
+  }
   console.log('Seed complete');
 }
 
