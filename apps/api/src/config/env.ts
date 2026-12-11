@@ -8,7 +8,9 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
 
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
-  JWT_EXPIRES_IN: z.string().default('15m'),
+  /** FR-02: 15-minute sessions. Frontend refreshes the token while the user is active. */
+  JWT_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(900),
+  BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
 
   PAYMENT_MODE: z.enum(['simulation', 'live']).default('simulation'),
   PAYMONGO_SECRET_KEY: z.string().optional().default(''),

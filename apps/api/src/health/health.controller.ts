@@ -1,13 +1,15 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../common/decorators/public.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 
 @ApiTags('health')
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Public by design (liveness probe). Returns no business data. Will get @Public() in Milestone 2. */
+  /** Public by design (liveness probe). Returns no business data. */
   @Get()
   @ApiOperation({ summary: 'Liveness and database connectivity check' })
   async check(): Promise<{ status: 'ok' | 'degraded'; database: 'up' | 'down'; timestamp: string }> {

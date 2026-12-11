@@ -1,6 +1,6 @@
 # System Overview (AI HANDOFF FILE — read this first, update after every milestone)
 
-_Last updated: 2026-12-10 · Session 1 · End of Milestone 1_
+_Last updated: 2026-12-10 · Session 1 · End of Milestone 2_
 
 ## 1. Project Summary
 Web-based **Inventory and POS System** for a small Philippine retail store (grocery/minimart). One system joins the cash counter and stock room: cashiers scan items, apply discounts, take cash or e-wallet/card payments, print receipts; stock updates automatically; the owner gets SMS low-stock alerts, approves voids/refunds, and views reports. Academic project: Group 6, BSIT 1-3 Ladderized, *System Integration and Architecture 1*. Requirements: `Group6_BRD.pdf` v1.0 (Nov 26 2026) and `SRS_Inventory_and_POS_System.pdf` v1.0 (Nov 21 2026) — these are the source of truth; never drop a requirement.
@@ -25,37 +25,40 @@ inventory-pos/
    │  ├─ prisma/schema.prisma        full schema, 18 models (SRS §7.4 + extras)
    │  └─ src/
    │     ├─ main.ts                  helmet, CORS, prefix api/v1, Swagger /api/docs, exception filter
-   │     ├─ app.module.ts            ConfigModule(Zod env) + PrismaModule + HealthModule
+   │     ├─ app.module.ts            ConfigModule(Zod env), Prisma, Common, Audit, Auth, Users, Health + global JWT/Roles guards
    │     ├─ config/env.ts            Zod env schema
    │     ├─ prisma/                  global PrismaService
-   │     ├─ common/filters/          AllExceptionsFilter -> {error:{code,message}}
-   │     ├─ common/pipes/            ZodValidationPipe
+   │     ├─ common/                  guards (jwt, roles), decorators, filters, pipes, PasswordService, shared Zod schemas
+   │     ├─ modules/                 audit/, auth/, users/   (prisma/seed.ts seeds admin + settings + codes)
    │     └─ health/                  GET /api/v1/health
    └─ web/                 Next.js
-      └─ src/app (layout, providers, page), lib (api.ts, utils.ts), components/ui (button, card)
+      └─ src/app (login, change-password, (app)/dashboard, (app)/admin/users), components (auth-provider, ui/*), hooks/use-users.ts, lib (api, session, roles, validation)
 ```
 Module convention for new features: see `architecture.md` §3 (`src/modules/<feature>/...`).
 
 ## 6. Feature Status
-Per-FR status lives in `feature_tracking.md`. Summary: **M1 done (infrastructure only); FR-01..FR-30 all Not started.**
+Per-FR status lives in `feature_tracking.md`. Summary: **M1 (setup) and M2 (FR-01, FR-02, FR-03) written; FR-04..FR-30 Not started.** Nothing has been run locally yet (see Known Issues 1).
 
 ## 7. Completed Features
-- Monorepo, git, docker MySQL, env validation, Prisma schema (all tables), Nest bootstrap (Swagger, Helmet, CORS, global error format, Zod pipe), health endpoint + unit tests, Next.js shell with TanStack Query + ShadCN base, all planning docs.
+- M1: monorepo, git, docker MySQL, env validation, full Prisma schema, Nest bootstrap (Swagger, Helmet, CORS, SRS error format, Zod pipe), health endpoint.
+- M2: JWT auth (login/refresh/me/logout/change-password), global JwtAuthGuard + RolesGuard (default deny), staff account management (FR-03) with last-admin/self-protection, audit service, seed script, bcrypt (bcryptjs), login throttling; frontend login, forced password change, protected role-based shell, 15-min idle logout + sliding refresh, Staff Accounts page; unit tests.
 
 ## 8. Pending Features
-FR-01..FR-30 (see `milestone_plan.md`). Next: Milestone 2 (FR-01..03).
+FR-04..FR-30. Next: Milestone 3 (FR-04..07). Cross-milestone dependencies: `milestone_plan.md`.
 
 ## 9. Database Tables (schema.prisma — 18 models)
 users, categories, suppliers, products, barcode_lookups(+), stock_ins(+), stock_in_items(+), stock_movements, discount_codes(+), sales, sale_items, payments, void_requests, shifts, sms_logs, audit_logs, settings, sequences(+). Details/ERD: `database_design.md`. **No migration has been generated yet** (no DB access in session 1) — first run `npm run db:migrate -- --name init` and commit the generated `prisma/migrations/`.
 
 ## 10. API Endpoints
-Implemented: `GET /api/v1/health`. Planned (27 SRS endpoints + additions): `api_design.md`.
+Implemented (`/api/v1`): `GET /health` (public) · `POST /auth/login` (public, 10/min/IP) · `POST /auth/refresh` · `GET /auth/me` · `POST /auth/logout` · `POST /auth/change-password` · `GET /users` · `GET /users/{id}` · `POST /users` · `PATCH /users/{id}` (users = ADMIN only).
+Planned: `api_design.md`.
 
-## 11. Authentication Flow (planned, M2)
-1. `POST /auth/login {username,password}` -> bcrypt compare, user must be `isActive` -> JWT (claims `sub`, `role`, `username`; TTL 15 min) + user object. Audit `LOGIN`.
-2. Client sends `Authorization: Bearer`. Global `JwtAuthGuard` (opt-out via `@Public()`), then `RolesGuard` using `@Roles()`; missing `@Roles` on a protected handler = deny.
-3. FR-02: frontend calls `POST /auth/refresh` on user activity (sliding token); after 15 min idle the token expires and the client redirects to login.
-4. Deactivated users are rejected on every request (guard re-checks `isActive`).
+## 11. Authentication Flow (implemented in M2)
+1. `POST /auth/login {username,password}` -> username lowercased; bcrypt compare (constant-time even for unknown users) -> generic 401 `Invalid username or password`; deactivated account -> 403 `ACCOUNT_DEACTIVATED`. Success -> JWT `{sub, username, role}` TTL `JWT_EXPIRES_IN_SECONDS` (900) + user object; audit `LOGIN` / `LOGIN_FAILED`.
+2. Client sends `Authorization: Bearer`. Global `JwtAuthGuard` (`@Public()` opts out) -> `JwtStrategy.validate` reloads the user from DB (deactivation/role change effective immediately) -> global `RolesGuard` (`@Roles()` / `@AnyRole()`; none declared = 403).
+3. FR-02: frontend (`auth-provider.tsx`) tracks activity; while active it calls `POST /auth/refresh` at most every 3 min; after 15 min idle it calls `/auth/logout` (best effort) and redirects to `/login?reason=idle`. Server token also expires after 15 min. Any 401 clears the session and redirects.
+4. New/reset accounts have `mustChangePassword=true`; the UI forces `/change-password` (`POST /auth/change-password`) before anything else. (Server does not yet block other endpoints for such users — see Known Issues.)
+5. Token storage: memory + `sessionStorage` (cleared on tab close).
 
 ## 12. Business Rules (authoritative list — implement exactly)
 - **BRL-01** `products.stock_qty` never < 0 (conditional UPDATE + DB CHECK). (NFR-09)
@@ -78,28 +81,34 @@ Implemented: `GET /api/v1/health`. Planned (27 SRS endpoints + additions): `api_
 - **BRL-18** Cashier sees only own sales/shifts/void requests.
 
 ## 13. Known Issues / Open Questions
-1. **Nothing has been installed or executed.** Session 1 had no network: `npm install`, `prisma generate/validate`, `next build`, `jest` were never run. Dependency ranges are best-effort (`^` majors); fix any type/version errors first thing.
-2. SRS §5.2 (Express/Bootstrap) conflicts with mandated stack — update the SRS text to NestJS/Next.js.
+1. **Nothing has been installed or executed.** No network in the authoring environment: `npm install`, `prisma generate/validate`, `next build`, `jest` were never run (M1 and M2). Dependency ranges are best-effort. Fix compile/type/version errors first.
+2. SRS §5.2 (Express/Bootstrap) conflicts with mandated stack — update the SRS text.
 3. SRS endpoint table has PDF-extraction artifacts (`barcode;=`, `to;=`) — real params are `barcode` and `to`.
-4. **VAT inclusive vs exclusive** is unspecified. Assumed prices are VAT-**exclusive** (BRL-07). Confirm with owner; the totals function must be isolated so this is a one-place change.
-5. SC/PWD 20% applied to the whole sale (simplification of "qualified purchases"); real rule excludes VAT on qualified items — confirm.
-6. SRS lists Inventory only for `/stock/in`; Admin is not allowed there by the matrix. Kept as written.
-7. `/health` is public (NFR-05 says only login + webhook are public) — deliberate exception for ops; remove or protect if the instructor objects.
-8. Stock-in does not change product `costPrice` automatically (decision pending).
-9. Quantities are integers (no fractional/weight items).
+4. **VAT inclusive vs exclusive** unspecified. Assumed VAT-**exclusive** (BRL-07). Isolate totals in one function.
+5. SC/PWD 20% applied to the whole sale (simplification of "qualified purchases") — confirm.
+6. SRS allows only Inventory (not Admin) on `/stock/in`. Kept as written.
+7. `/health` is public (NFR-05 allows only login + webhook) — deliberate ops exception.
+8. Stock-in does not change product `costPrice` automatically (pending decision).
+9. Quantities are integers (no weights).
+10. `mustChangePassword` is enforced by the UI only; server still accepts other calls. Consider a guard in M9 hardening.
+11. Passwords: min 8, letter + number, max 72. Old tokens remain valid until expiry after a password change (15 min max).
+12. Throttling is in-memory per process and keyed by IP; behind a reverse proxy set `trust proxy` at deploy (M9).
+13. Last-admin check is not race-proof under concurrent requests (acceptable for 1 owner).
+14. SRS says "bcrypt"; implemented with `bcryptjs` (same algorithm/hash format, no native build). Swap in `PasswordService` if the instructor requires the native package.
 
 ## 14. Current Milestone
-**Milestone 1 — complete (unverified locally).** Commits: `docs: add architecture planning documents`, `feat: initialize project structure`.
+**Milestone 2 — complete (unverified locally).** Commit: `feat(auth): implement JWT authentication and role management`. Previous: M1 commits.
 
-## 15. Next Tasks (Milestone 2 — Authentication, FR-01..03)
-1. Run & fix install/generate/test (Known Issue 1); create init migration; commit it.
-2. Add deps: `@nestjs/jwt @nestjs/passport passport passport-jwt bcrypt` (+ `@types/passport-jwt @types/bcrypt`), `@nestjs/schedule` later.
-3. `AuthModule`: login, refresh, me; `JwtStrategy`; global `JwtAuthGuard`; `RolesGuard`; decorators `@Public @Roles @CurrentUser`; mark `/health` `@Public()`.
-4. `UsersModule`: POST /users, GET /users, PATCH /users/{id} (edit, deactivate, reset password, role); prevent deactivating last admin.
-5. `AuditModule` (global `AuditService.log`) — write LOGIN and ACCOUNT_* entries.
-6. Prisma seed: first admin (`admin` / env-provided password, `mustChangePassword`), default `settings` row (id 1), sample discount codes.
-7. Frontend: login page, auth context (token in memory + sessionStorage), role-based nav shell, idle-timeout (15 min) + refresh-on-activity, protected route wrapper.
-8. Tests: auth service, roles guard, users service, e2e login. Update tracking docs, this file, dev log. Commit `feat(auth): implement JWT authentication and role management`.
+## 15. Next Tasks (Milestone 3 — Products, FR-04..07)
+**Milestone 3 — Products (FR-04..07):**
+1. First: install, generate, migrate (`init`), `npm run prisma:seed`, `npm test`; log in as `admin` / `Admin@12345`, change password; commit the migration.
+2. Hand-written migration adding `CHECK (stock_qty >= 0)` on `products` (see `database_design.md`).
+3. Modules `categories`, `suppliers`, `products` (list/search/barcode filter, create, patch/archive), Zod schemas, `@Roles(ADMIN, INVENTORY_STAFF)` (GET /products: all roles, cashier sees non-archived only).
+4. FR-07: unique barcode/SKU (409 with clear message), at least one of barcode/SKU required; barcode normalization (trim, digits).
+5. `BarcodeModule`: `BarcodeGateway` interface + Open Food Facts implementation with 5–10 s timeout, `barcode_lookups` cache (also cache "not found"), `GET /products/lookup/{barcode}` returns `{found, name, brand, size, category}`; failure => `found:false` (manual entry, NFR-08).
+6. Audit `PRICE_CHANGE` (cost or selling price change), `PRODUCT_ARCHIVED`.
+7. Frontend: Products table (search, category filter, archived toggle), product form modal with barcode lookup button, Categories & Suppliers pages; add menu items for Admin + Inventory.
+8. Tests + docs + commit `feat(products): implement product catalog management`.
 
 ## 16. Development Decisions
 - D1 NestJS+Next.js despite SRS §5.2 (owner mandate).
@@ -113,6 +122,14 @@ Implemented: `GET /api/v1/health`. Planned (27 SRS endpoints + additions): `api_
 - D9 Sale status `OPEN` added for active carts (SRS lists 5 display statuses).
 - D10 API prefix `/api/v1`; errors in SRS format via global filter.
 - D11 One commit per milestone (plus small prep commits); Conventional Commits.
+- D12 `bcryptjs` instead of native `bcrypt` (no compile step on student machines); same algorithm.
+- D13 JWT access token only (15 min, sliding refresh by client activity); no refresh-token table (YAGNI for a single-store system).
+- D14 User is re-read on every request (JwtStrategy) so deactivation applies immediately.
+- D15 Login failure message is generic; deactivated accounts get 403 only after a correct password.
+- D16 Business-rule violations use HTTP 409 with custom `code` (`LAST_ADMIN`, `SELF_MODIFICATION`); error shape unchanged.
+- D17 Usernames are stored lowercase; unique.
+- D18 Native `<select>`, no animation libs; Dialog = Radix primitive without animation classes.
+- D19 Audit rows written inside the caller's DB transaction (`AuditService.log(entry, tx)`).
 
 ## 17. How To Continue Development
 1. Read this file, then `milestone_plan.md` and `feature_tracking.md`.

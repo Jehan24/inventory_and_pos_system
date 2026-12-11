@@ -4,10 +4,12 @@ Base path `/api/v1`. JSON only. Swagger UI: `/api/docs`. Auth: `Authorization: B
 Error format (all errors): `{ "error": { "code": "NOT_FOUND", "message": "Product not found", "details": [...optional] } }`
 Codes: `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `FORBIDDEN`(403), `NOT_FOUND`(404), `CONFLICT`(409), `INTERNAL_ERROR`(500).
 
+Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`; 403: `ACCOUNT_DEACTIVATED`.
+
 ## SRS §7.3 endpoints (all required)
 | # | Method | Path | FR | Milestone |
 |---|---|---|---|---|
-| 1 | POST | /auth/login | FR-01 | 2 |
+| 1 | POST | /auth/login | FR-01 | 2 (done) |
 | 2 | GET | /products?search=&barcode= | FR-04, 11, 15 | 3 |
 | 3 | POST | /products | FR-04, 07 | 3 |
 | 4 | PATCH | /products/{id} | FR-04, 29 | 3 |
@@ -31,16 +33,19 @@ Codes: `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `FORBIDDEN`(403), `NOT_FOUN
 | 22 | GET | /reports/inventory | FR-27 | 7 |
 | 23 | GET | /reports/top-products?from=&to= | FR-28 | 7 |
 | 24 | GET | /audit-logs | FR-29 | 7 |
-| 25 | POST | /users | FR-03 | 2 |
-| 26 | PATCH | /users/{id} | FR-03 | 2 |
+| 25 | POST | /users | FR-03 | 2 (done) |
+| 26 | PATCH | /users/{id} | FR-03 | 2 (done) |
 | 27 | GET, PATCH | /settings | FR-30 | 7 |
 
 ## Additional endpoints (needed to satisfy FRs; not listed in SRS §7.3)
 | Method | Path | Reason | Milestone |
 |---|---|---|---|
-| GET | /auth/me | session bootstrap, role-based menu | 2 |
-| POST | /auth/refresh | sliding 15-min session (FR-02) | 2 |
-| GET | /users | staff list screen | 2 |
+| GET | /auth/me | session bootstrap, role-based menu | 2 (done) |
+| POST | /auth/refresh | sliding 15-min session (FR-02) | 2 (done) |
+| POST | /auth/logout | audit log of logout | 2 (done) |
+| POST | /auth/change-password | forced change after create/reset | 2 (done) |
+| GET | /users/{id} | edit form | 2 (done) |
+| GET | /users | staff list screen | 2 (done) |
 | PATCH | /categories/{id}, /suppliers/{id} | edit/archive (FR-05) | 3 |
 | GET | /stock/levels | In/Low/Out status list with search+filter (FR-11) | 4 |
 | GET | /sales?status=HELD | held sales screen (FR-20) | 5 |

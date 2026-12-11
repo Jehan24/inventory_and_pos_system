@@ -1,0 +1,15 @@
+/** Audit action names (FR-29). Keep in sync with docs/system_overview.md BRL-15. */
+export const AuditAction = {
+  LOGIN: 'LOGIN',
+  LOGIN_FAILED: 'LOGIN_FAILED',
+  LOGOUT: 'LOGOUT',
+  PASSWORD_CHANGED: 'PASSWORD_CHANGED',
+  ACCOUNT_CREATED: 'ACCOUNT_CREATED',
+  ACCOUNT_UPDATED: 'ACCOUNT_UPDATED',
+  ACCOUNT_DEACTIVATED: 'ACCOUNT_DEACTIVATED',
+  ACCOUNT_REACTIVATED: 'ACCOUNT_REACTIVATED',
+  ROLE_CHANGED: 'ROLE_CHANGED',
+  PASSWORD_RESET: 'PASSWORD_RESET',
+  // Added by later milestones: PRICE_CHANGE, STOCK_ADJUSTMENT, VOID, REFUND, SETTINGS_CHANGED, RECEIPT_REPRINT ...
+} as const;
+export type AuditActionName = (typeof AuditAction)[keyof typeof AuditAction];

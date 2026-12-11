@@ -6,9 +6,9 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 
 | FR | Module | Requirement | BR | Milestone | Status |
 |---|---|---|---|---|---|
-| FR-01 | Accounts & Access | Login with username/password; role-based screens and menus | BR-01 | 2 | Not started |
-| FR-02 | Accounts & Access | Auto logout after 15 min inactivity | BR-01 | 2 | Not started |
-| FR-03 | Accounts & Access | Admin creates/edits/deactivates/resets staff, assigns role | BR-01 | 2 | Not started |
+| FR-01 | Accounts & Access | Login with username/password; role-based screens and menus | BR-01 | 2 | Done (needs local verification) |
+| FR-02 | Accounts & Access | Auto logout after 15 min inactivity | BR-01 | 2 | Done (needs local verification) |
+| FR-03 | Accounts & Access | Admin creates/edits/deactivates/resets staff, assigns role | BR-01 | 2 | Done (needs local verification) |
 | FR-04 | Product Mgmt | Add/edit/archive products (name, barcode/SKU, category, unit, cost, price, reorder level) | BR-02 | 3 | Not started |
 | FR-05 | Product Mgmt | Add/edit/archive categories and suppliers | BR-02 | 3 | Not started |
 | FR-06 | Product Mgmt | Barcode API lookup pre-fills name/brand/size; manual fallback | BR-02 | 3 | Not started |
@@ -41,7 +41,7 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 
 | BR | Business requirement | Priority | Linked FR | Status |
 |---|---|---|---|---|
-| BR-01 | Authorized staff only; owner controls access | Must | FR-01,02,03 | Not started |
+| BR-01 | Authorized staff only; owner controls access | Must | FR-01,02,03 | Done (needs local verification) |
 | BR-02 | One accurate product list (barcodes, prices, categories, suppliers) | Must | FR-04..07 | Not started |
 | BR-03 | Record deliveries and stock corrections | Must | FR-08,09,12 | Not started |
 | BR-04 | Stock updates automatically; see available/low/out | Must | FR-10,11,12,14 | Not started |
@@ -67,8 +67,8 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | NFR-01 | Pages/API <3 s for 20 users; scan/search <1 s | Indexes on barcode/name; pagination; load check in M8 |
 | NFR-02 | Cash sale (<=20 items) saved + stock + receipt <3 s | Single transaction; perf test M8 |
 | NFR-03 | Payment wait 30 s -> Pending; SMS 10 s -> queued | Gateway adapters with timeouts (M4, M6) |
-| NFR-04 | bcrypt hashes; keys only in server env | M2; Zod env validation (M1) |
-| NFR-05 | JWT on all but login/webhook; role check per endpoint; HTTPS | Global guard + Roles (M2); HTTPS at deploy (M9) |
+| NFR-04 | bcrypt hashes; keys only in server env | **Done M2** (bcryptjs, Zod env) |
+| NFR-05 | JWT on all but login/webhook; role check per endpoint; HTTPS | **Global JwtAuthGuard + RolesGuard done M2** (health also public); HTTPS at deploy (M9) |
 | NFR-06 | No card/wallet data stored; RA 10173 | Only provider reference stored (M6) |
 | NFR-07 | 5-item cash sale <2 min; keyboard+scanner usable; tablet | POS UI (M5/M6) |
 | NFR-08 | External API failure doesn't stop core flow | Adapters + fallbacks (M3,M4,M6) |

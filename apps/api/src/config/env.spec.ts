@@ -10,7 +10,8 @@ describe('validateEnv', () => {
     const env = validateEnv(base);
     expect(env.PORT).toBe(4000);
     expect(env.PAYMENT_MODE).toBe('simulation');
-    expect(env.JWT_EXPIRES_IN).toBe('15m');
+    expect(env.JWT_EXPIRES_IN_SECONDS).toBe(900);
+    expect(env.BCRYPT_ROUNDS).toBe(10);
   });
 
   it('rejects a short JWT secret', () => {

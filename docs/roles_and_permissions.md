@@ -6,7 +6,7 @@ Roles: `ADMIN` (Admin/Owner), `INVENTORY_STAFF`, `CASHIER`. Customers do not use
 | Endpoint | Admin | Inventory | Cashier | Notes |
 |---|:-:|:-:|:-:|---|
 | POST /auth/login | public | public | public | |
-| GET /auth/me (+) | Y | Y | Y | |
+| GET /auth/me, POST /auth/refresh, /auth/logout, /auth/change-password (+) | Y | Y | Y | any active user |
 | POST /users, PATCH /users/{id} | Y | | | FR-03 |
 | GET /users (+) | Y | | | |
 | GET /products | Y | Y | Y | cashier: read-only, non-archived |
