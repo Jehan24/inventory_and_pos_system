@@ -21,4 +21,10 @@ describe('validateEnv', () => {
   it('requires DATABASE_URL', () => {
     expect(() => validateEnv({ JWT_SECRET: base.JWT_SECRET })).toThrow(/DATABASE_URL/);
   });
+
+  it('requires provider keys only in live mode', () => {
+    expect(() => validateEnv({ ...base, SMS_MODE: 'live' })).toThrow(/SEMAPHORE_API_KEY/);
+    expect(() => validateEnv({ ...base, PAYMENT_MODE: 'live' })).toThrow(/PAYMONGO_SECRET_KEY/);
+    expect(validateEnv({ ...base, SMS_MODE: 'live', SEMAPHORE_API_KEY: 'k' }).SMS_MODE).toBe('live');
+  });
 });

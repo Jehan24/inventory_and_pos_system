@@ -23,6 +23,15 @@ export const envSchema = z.object({
   BARCODE_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
   PAYMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
   SMS_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+  /** How often pending SMS are retried. 0 disables the retry loop. */
+  SMS_RETRY_INTERVAL_MS: z.coerce.number().int().min(0).default(60000),
+}).superRefine((env, ctx) => {
+  if (env.PAYMENT_MODE === 'live' && !env.PAYMONGO_SECRET_KEY) {
+    ctx.addIssue({ code: 'custom', path: ['PAYMONGO_SECRET_KEY'], message: 'Required when PAYMENT_MODE=live' });
+  }
+  if (env.SMS_MODE === 'live' && !env.SEMAPHORE_API_KEY) {
+    ctx.addIssue({ code: 'custom', path: ['SEMAPHORE_API_KEY'], message: 'Required when SMS_MODE=live' });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;

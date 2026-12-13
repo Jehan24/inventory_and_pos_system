@@ -16,7 +16,8 @@ Roles: `ADMIN` (Admin/Owner), `INVENTORY_STAFF`, `CASHIER`. Customers do not use
 | POST /stock/in | | Y | | FR-08 (Admin not listed in SRS) |
 | POST /stock/adjustments | Y | Y | | FR-09 |
 | GET /stock/movements | Y | Y | | FR-12 |
-| GET /stock/levels (+) | Y | Y | Y | FR-11 incl. cashier |
+| GET /stock/levels (+) | Y | Y | Y | FR-11 incl. cashier; no cost prices |
+| GET /sms-logs (+) | Y | | | verify FR-13 |
 | POST /sales, PATCH /sales/{id} | | | Y | cashier owns own sales |
 | GET /sales/{id} | Y | | Y | cashier: own only |
 | POST /sales/{id}/payments | | | Y | |

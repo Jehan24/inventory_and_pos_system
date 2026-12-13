@@ -13,13 +13,13 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | FR-05 | Product Mgmt | Add/edit/archive categories and suppliers | BR-02 | 3 | Done (needs local verification) |
 | FR-06 | Product Mgmt | Barcode API lookup pre-fills name/brand/size; manual fallback | BR-02 | 3 | Done (needs local verification) |
 | FR-07 | Product Mgmt | No duplicate barcode or SKU | BR-02 | 3 | Done (needs local verification) |
-| FR-08 | Inventory | Stock-in (supplier, date, items, qty, cost) increases stock | BR-03 | 4 | Not started |
-| FR-09 | Inventory | Stock adjustment with required reason + note | BR-03 | 4 | Not started |
-| FR-10 | Inventory | Auto deduct on completed sale; restore on void/refund | BR-04 | 4 (service) / 6 (wired) | Not started |
-| FR-11 | Inventory | Stock list with In/Low/Out label, search + filter | BR-04 | 4 | Not started |
-| FR-12 | Inventory | Stock movement history (date, type, qty, user, ref no) | BR-03, BR-04 | 4 | Not started |
-| FR-13 | Inventory | SMS to owner at reorder level (1 per product per day) | BR-05 | 4 (service) / 6 (sale trigger) | Not started |
-| FR-14 | Inventory | Warn if cart qty > stock; block zero-stock items | BR-04 | 4 (helper) / 5 (enforced) | Not started |
+| FR-08 | Inventory | Stock-in (supplier, date, items, qty, cost) increases stock | BR-03 | 4 | Done (needs local verification) |
+| FR-09 | Inventory | Stock adjustment with required reason + note | BR-03 | 4 | Done (needs local verification) |
+| FR-10 | Inventory | Auto deduct on completed sale; restore on void/refund | BR-04 | 4 (service) / 6 (wired) | **Partial**: StockService decrease/increase done (M4); wired to sales/void in M6/M5 |
+| FR-11 | Inventory | Stock list with In/Low/Out label, search + filter | BR-04 | 4 | Done (needs local verification) |
+| FR-12 | Inventory | Stock movement history (date, type, qty, user, ref no) | BR-03, BR-04 | 4 | Done (needs local verification) |
+| FR-13 | Inventory | SMS to owner at reorder level (1 per product per day) | BR-05 | 4 (service) / 6 (sale trigger) | **Partial**: SMS service, retry, adjustment trigger done; sale trigger in M6 |
+| FR-14 | Inventory | Warn if cart qty > stock; block zero-stock items | BR-04 | 4 (helper) / 5 (enforced) | **Partial**: availability check done (M4); cart enforcement in M5 |
 | FR-15 | POS | Add items by barcode scan or name search | BR-06 | 5 | Not started |
 | FR-16 | POS | Change qty / remove / clear cart items | BR-06 | 5 | Not started |
 | FR-17 | POS | Senior/PWD 20% (ID recorded) or admin discount code | BR-07 | 5 | Not started |
@@ -43,9 +43,9 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 |---|---|---|---|---|
 | BR-01 | Authorized staff only; owner controls access | Must | FR-01,02,03 | Done (needs local verification) |
 | BR-02 | One accurate product list (barcodes, prices, categories, suppliers) | Must | FR-04..07 | Done (needs local verification) |
-| BR-03 | Record deliveries and stock corrections | Must | FR-08,09,12 | Not started |
-| BR-04 | Stock updates automatically; see available/low/out | Must | FR-10,11,12,14 | Not started |
-| BR-05 | Owner warned before stock-out | Should | FR-13 | Not started |
+| BR-03 | Record deliveries and stock corrections | Must | FR-08,09,12 | Done (needs local verification) |
+| BR-04 | Stock updates automatically; see available/low/out | Must | FR-10,11,12,14 | Partial (sales wiring in M5/M6) |
+| BR-05 | Owner warned before stock-out | Should | FR-13 | **Partial**: SMS service, retry, adjustment trigger done; sale trigger in M6 |
 | BR-06 | Quick, correct ring-up; totals and sale numbers automatic | Must | FR-15,16,18,19 | Not started |
 | BR-07 | Correct Senior/PWD discounts + store discount codes | Must | FR-17,30 | Not started |
 | BR-08 | Cash payment with correct change | Must | FR-22 | Not started |
@@ -66,13 +66,13 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 |---|---|---|
 | NFR-01 | Pages/API <3 s for 20 users; scan/search <1 s | Indexes on barcode/name; pagination; load check in M8 |
 | NFR-02 | Cash sale (<=20 items) saved + stock + receipt <3 s | Single transaction; perf test M8 |
-| NFR-03 | Payment wait 30 s -> Pending; SMS 10 s -> queued | Gateway adapters with timeouts (M4, M6) |
+| NFR-03 | Payment wait 30 s -> Pending; SMS 10 s -> queued | **SMS done M4** (10 s timeout, PENDING + retry loop); payment M6 |
 | NFR-04 | bcrypt hashes; keys only in server env | **Done M2** (bcryptjs, Zod env) |
 | NFR-05 | JWT on all but login/webhook; role check per endpoint; HTTPS | **Global JwtAuthGuard + RolesGuard done M2** (health also public); HTTPS at deploy (M9) |
 | NFR-06 | No card/wallet data stored; RA 10173 | Only provider reference stored (M6) |
 | NFR-07 | 5-item cash sale <2 min; keyboard+scanner usable; tablet | POS UI (M5/M6) |
 | NFR-08 | External API failure doesn't stop core flow | Adapters + fallbacks (**barcode done M3**; M4, M6) |
-| NFR-09 | Sale+payment+stock atomic; stock never negative | $transaction + CHECK (M3/M4/M6) |
+| NFR-09 | Sale+payment+stock atomic; stock never negative | **Stock part done M4** (conditional UPDATE + CHECK + tx); sale part M6 |
 | NFR-10 | 95% availability; daily DB backup | Backup script/doc (M9) |
 | NFR-11 | Extensible payment methods/terminals/discount types | Enums + discount_codes table; adapter interfaces (M1+) |
 

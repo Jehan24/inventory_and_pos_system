@@ -4,7 +4,7 @@ Base path `/api/v1`. JSON only. Swagger UI: `/api/docs`. Auth: `Authorization: B
 Error format (all errors): `{ "error": { "code": "NOT_FOUND", "message": "Product not found", "details": [...optional] } }`
 Codes: `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `FORBIDDEN`(403), `NOT_FOUND`(404), `CONFLICT`(409), `INTERNAL_ERROR`(500).
 
-Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, `DUPLICATE_BARCODE`, `DUPLICATE_SKU`, `DUPLICATE_NAME`, `CATEGORY_IN_USE`; 403: `ACCOUNT_DEACTIVATED`.
+Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, `DUPLICATE_BARCODE`, `DUPLICATE_SKU`, `DUPLICATE_NAME`, `CATEGORY_IN_USE`, `INSUFFICIENT_STOCK`; 403: `ACCOUNT_DEACTIVATED`.
 
 ## SRS §7.3 endpoints (all required)
 | # | Method | Path | FR | Milestone |
@@ -16,9 +16,9 @@ Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, 
 | 5 | GET | /products/lookup/{barcode} | FR-06 | 3 (done) |
 | 6 | GET, POST | /categories | FR-05 | 3 (done) |
 | 7 | GET, POST | /suppliers | FR-05 | 3 (done) |
-| 8 | POST | /stock/in | FR-08, 12 | 4 |
-| 9 | POST | /stock/adjustments | FR-09, 12, 13 | 4 |
-| 10 | GET | /stock/movements | FR-12 | 4 |
+| 8 | POST | /stock/in | FR-08, 12 | 4 (done) |
+| 9 | POST | /stock/adjustments | FR-09, 12, 13 | 4 (done) |
+| 10 | GET | /stock/movements | FR-12 | 4 (done) |
 | 11 | POST | /sales | FR-15, 19 | 5 |
 | 12 | PATCH | /sales/{id} (cart edit, hold, resume, discount) | FR-16, 17, 18, 20 | 5 |
 | 13 | GET | /sales/{id} | FR-15 | 5 |
@@ -48,7 +48,8 @@ Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, 
 | GET | /users | staff list screen | 2 (done) |
 | PATCH | /categories/{id}, /suppliers/{id} | edit/archive (FR-05) | 3 (done) |
 | GET | /products/{id} | single product | 3 (done) |
-| GET | /stock/levels | In/Low/Out status list with search+filter (FR-11) | 4 |
+| GET | /stock/levels | In/Low/Out status list with search+filter (FR-11) | 4 (done) |
+| GET | /sms-logs | view SMS alerts / verify FR-13 (admin) | 4 (done) |
 | GET | /sales?status=HELD | held sales screen (FR-20) | 5 |
 | GET | /void-requests?status= | approvals screen | 5 |
 | GET, POST, PATCH | /discount-codes | FR-17/30 | 5 (read), 7 (manage) |

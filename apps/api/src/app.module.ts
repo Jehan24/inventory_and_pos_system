@@ -9,6 +9,8 @@ import { HealthModule } from './health/health.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BarcodeModule } from './modules/barcode/barcode.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { SmsModule } from './modules/sms/sms.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { ProductsModule } from './modules/products/products.module';
 import { SuppliersModule } from './modules/suppliers/suppliers.module';
@@ -27,8 +29,10 @@ import { PrismaModule } from './prisma/prisma.module';
     SuppliersModule,
     ProductsModule,
     BarcodeModule,
+    SmsModule,
+    InventoryModule,
     HealthModule,
-    // Milestone 4+: InventoryModule (stock-in, adjustments, movements), SmsModule, ...
+    // Milestone 5+: SalesModule, PaymentsModule, ShiftsModule, ...
   ],
   providers: [
     // Order matters: authenticate first, then authorize. Applies to EVERY route (NFR-05).

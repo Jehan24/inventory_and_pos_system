@@ -15,6 +15,8 @@ export const AuditAction = {
   PRICE_CHANGE: 'PRICE_CHANGE',
   PRODUCT_ARCHIVED: 'PRODUCT_ARCHIVED',
   PRODUCT_RESTORED: 'PRODUCT_RESTORED',
-  // Added by later milestones: STOCK_ADJUSTMENT, VOID, REFUND, SETTINGS_CHANGED, RECEIPT_REPRINT ...
+  STOCK_IN: 'STOCK_IN',
+  STOCK_ADJUSTMENT: 'STOCK_ADJUSTMENT',
+  // Added by later milestones: VOID, REFUND, SETTINGS_CHANGED, RECEIPT_REPRINT ...
 } as const;
 export type AuditActionName = (typeof AuditAction)[keyof typeof AuditAction];

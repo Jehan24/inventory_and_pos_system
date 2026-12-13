@@ -8,3 +8,8 @@ export function uniqueTarget(e: { meta?: { target?: unknown } }): string {
   const t = e.meta?.target;
   return (Array.isArray(t) ? t.join(',') : String(t ?? '')).toLowerCase();
 }
+
+/** Prisma "record to update/delete does not exist" (P2025). */
+export function isRecordNotFound(e: unknown): boolean {
+  return typeof e === 'object' && e !== null && (e as { code?: string }).code === 'P2025';
+}

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth-provider';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useStockLevels } from '@/hooks/use-inventory';
 import { api } from '@/lib/api';
 import { ROLE_LABEL } from '@/lib/roles';
 
@@ -12,6 +13,7 @@ interface Health { status: 'ok' | 'degraded'; database: 'up' | 'down' }
 export default function DashboardPage() {
   const { user } = useAuth();
   const { data } = useQuery({ queryKey: ['health'], queryFn: () => api<Health>('/health') });
+  const levels = useStockLevels({ page: 1, pageSize: 1 });
   if (!user) return null;
 
   return (
@@ -27,6 +29,13 @@ export default function DashboardPage() {
           <CardContent className="space-y-1 text-sm">
             <p>API: <strong>{data?.status ?? '…'}</strong></p>
             <p>Database: <strong>{data?.database ?? '…'}</strong></p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Stock alerts</CardTitle></CardHeader>
+          <CardContent className="space-y-1 text-sm">
+            <p>Low stock: <strong className="text-orange-700">{levels.data?.summary.lowStock ?? '…'}</strong></p>
+            <p>Out of stock: <strong className="text-red-700">{levels.data?.summary.outOfStock ?? '…'}</strong></p>
           </CardContent>
         </Card>
       </div>

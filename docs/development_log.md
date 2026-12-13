@@ -2,6 +2,25 @@
 
 Newest first. One entry per session/milestone.
 
+## 2026-12-11 — Session 2 (cont.) — Milestone 4 (Inventory control, FR-08..14)
+**Done**
+- `StockService` — the only code that changes `products.stock_qty`: `increase`, `decrease` (conditional UPDATE, 409 `INSUFFICIENT_STOCK`), always writes a `stock_movements` row with `balanceAfter`; `checkAvailability` for FR-14.
+- `SequenceService` (atomic gap-free numbers: `SI-2026-000001`, `ADJ-...`, later `SL-...`), `common/utils/dates.ts` (Asia/Manila days/years).
+- FR-08 `POST /stock/in` (INVENTORY only): supplier, date (not future), items; one transaction; audit `STOCK_IN`.
+- FR-09 `POST /stock/adjustments`: reasons DAMAGED/EXPIRED/LOST (must reduce) and COUNT_CORRECTION (signed change or counted quantity); note required; audit `STOCK_ADJUSTMENT`.
+- FR-11 `GET /stock/levels` (all roles, no cost price): status labels, search, category + status filter, summary counts. FR-12 `GET /stock/movements`: filters product/type/date range.
+- FR-13 `SmsModule`: gateway interface, simulated (default) + Semaphore adapters, `sms_logs` (one alert per product per day via unique key), 10 s timeout, PENDING + in-process retry loop (5 attempts then FAILED), `GET /sms-logs` (admin, addition). Alert after negative adjustments; sale trigger arrives in M6.
+- Env validation: live modes require provider keys; `SMS_RETRY_INTERVAL_MS`.
+- Frontend: Stock-In, Stock Adjustment, Stock Levels (green/orange/red), Stock Movement, SMS Alerts pages; reusable `ProductPicker` (scan or type) and `StockBadge`; dashboard stock-alert card; menu updated.
+- Tests: stock service, inventory service, schemas, SMS service, sequences, dates, env.
+- `system_overview.md` fully refreshed with progress snapshot.
+
+**Not verified:** not compiled/run in the authoring environment (no network).
+
+**Manual step for you:** set the SMS alert number (Settings UI arrives in M7): `UPDATE settings SET sms_alert_number='09171234567' WHERE id=1;`
+
+**Next:** Milestone 5 (POS sales).
+
 ## 2026-12-11 — Session 2 — Milestone 3 (Products, FR-04..07)
 **Done**
 - `categories`, `suppliers`, `products` modules (list/create/patch, archive/restore, Zod schemas, roles, Swagger).

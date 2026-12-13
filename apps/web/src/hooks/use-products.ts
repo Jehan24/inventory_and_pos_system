@@ -78,3 +78,13 @@ export function useSaveProduct() {
 
 export const useBarcodeLookup = () =>
   useMutation({ mutationFn: (barcode: string) => api<BarcodeLookup>(`/products/lookup/${encodeURIComponent(barcode)}`) });
+
+/** Small result list for pickers (stock-in, adjustments). Typing or scanning a barcode both work. */
+export function useProductSearch(term: string) {
+  const t = term.trim();
+  return useQuery({
+    queryKey: ['products', 'picker', t],
+    queryFn: () => api<ProductPage>(`/products?pageSize=8&search=${encodeURIComponent(t)}`),
+    enabled: t.length >= 1,
+  });
+}

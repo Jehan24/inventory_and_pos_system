@@ -80,3 +80,9 @@ If Prisma answers "Already in sync" and creates no folder, apply it directly ins
 `npx prisma db execute --file prisma/sql/products_stock_check.sql --schema prisma/schema.prisma`
 (then fresh databases must run that command again after `migrate deploy`).
 Verify: `INSERT`/`UPDATE products SET stock_qty = -1` must fail with "Check constraint 'chk_products_stock_nonneg' is violated".
+
+## Number sequences (`sequences` table)
+Key = `<PREFIX>-<year in Asia/Manila>`; value = last number used. Prefixes: `SI` (stock-in `SI-2026-000001`), `ADJ` (adjustments), `SL` (sales, FR-19, from M5). Incremented inside the caller's transaction by `SequenceService`, so a rolled-back transaction does not burn a number.
+
+## Stock integrity (implemented in M4)
+`StockService.decrease` runs `UPDATE products SET stock_qty = stock_qty - n WHERE id = ? AND stock_qty >= n`; zero affected rows = 409 `INSUFFICIENT_STOCK`. Every change inserts a `stock_movements` row (`quantity` signed, `balance_after`). The CHECK constraint is a second line of defence.
