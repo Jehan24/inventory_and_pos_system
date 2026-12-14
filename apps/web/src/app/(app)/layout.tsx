@@ -23,6 +23,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   if (!ready || !user || user.mustChangePassword) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
 
   const items = NAV.filter((n) => n.roles.includes(user.role));
+  // Highlight only the most specific matching link (so /pos/held does not also light up /pos)
+  const activeHref = items
+    .filter((n) => pathname === n.href || pathname.startsWith(n.href + '/'))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="border-b bg-muted/30 p-4 md:w-56 md:border-b-0 md:border-r">
@@ -32,7 +36,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Link
               key={n.href}
               href={n.href}
-              className={cn('whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-accent', pathname.startsWith(n.href) && 'bg-accent font-medium')}
+              className={cn('whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-accent', n.href === activeHref && 'bg-accent font-medium')}
             >
               {n.label}
             </Link>

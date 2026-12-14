@@ -15,18 +15,18 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | FR-07 | Product Mgmt | No duplicate barcode or SKU | BR-02 | 3 | Done (needs local verification) |
 | FR-08 | Inventory | Stock-in (supplier, date, items, qty, cost) increases stock | BR-03 | 4 | Done (needs local verification) |
 | FR-09 | Inventory | Stock adjustment with required reason + note | BR-03 | 4 | Done (needs local verification) |
-| FR-10 | Inventory | Auto deduct on completed sale; restore on void/refund | BR-04 | 4 (service) / 6 (wired) | **Partial**: StockService decrease/increase done (M4); wired to sales/void in M6/M5 |
+| FR-10 | Inventory | Auto deduct on completed sale; restore on void/refund | BR-04 | 4 (service) / 6 (wired) | **Partial**: stock service + void/refund restore done (M5); deduction on completed sale in M6 |
 | FR-11 | Inventory | Stock list with In/Low/Out label, search + filter | BR-04 | 4 | Done (needs local verification) |
 | FR-12 | Inventory | Stock movement history (date, type, qty, user, ref no) | BR-03, BR-04 | 4 | Done (needs local verification) |
 | FR-13 | Inventory | SMS to owner at reorder level (1 per product per day) | BR-05 | 4 (service) / 6 (sale trigger) | **Partial**: SMS service, retry, adjustment trigger done; sale trigger in M6 |
-| FR-14 | Inventory | Warn if cart qty > stock; block zero-stock items | BR-04 | 4 (helper) / 5 (enforced) | **Partial**: availability check done (M4); cart enforcement in M5 |
-| FR-15 | POS | Add items by barcode scan or name search | BR-06 | 5 | Not started |
-| FR-16 | POS | Change qty / remove / clear cart items | BR-06 | 5 | Not started |
-| FR-17 | POS | Senior/PWD 20% (ID recorded) or admin discount code | BR-07 | 5 | Not started |
-| FR-18 | POS | Auto subtotal, discount, VAT, total | BR-06 | 5 | Not started |
-| FR-19 | POS | Unique transaction number SL-YYYY-000001 | BR-06 | 5 | Not started |
-| FR-20 | POS | Hold and resume sale | BR-11 | 5 | Not started |
-| FR-21 | POS | Void/refund request with reason; admin approve/reject; restores stock | BR-12 | 5 | Not started |
+| FR-14 | Inventory | Warn if cart qty > stock; block zero-stock items | BR-04 | 4 (helper) / 5 (enforced) | Done (needs local verification): check (M4) + cart enforcement (M5) |
+| FR-15 | POS | Add items by barcode scan or name search | BR-06 | 5 | Done (needs local verification) |
+| FR-16 | POS | Change qty / remove / clear cart items | BR-06 | 5 | Done (needs local verification) |
+| FR-17 | POS | Senior/PWD 20% (ID recorded) or admin discount code | BR-07 | 5 | Done (needs local verification); admin management of codes in M7 (FR-30) |
+| FR-18 | POS | Auto subtotal, discount, VAT, total | BR-06 | 5 | Done (needs local verification) |
+| FR-19 | POS | Unique transaction number SL-YYYY-000001 | BR-06 | 5 | Done (needs local verification) |
+| FR-20 | POS | Hold and resume sale | BR-11 | 5 | Done (needs local verification) |
+| FR-21 | POS | Void/refund request with reason; admin approve/reject; restores stock | BR-12 | 5 | Done (needs local verification); end-to-end only after M6 creates paid sales |
 | FR-22 | Payments | Cash payment + change | BR-08 | 6 | Not started |
 | FR-23 | Payments | E-wallet/card via Payment API; paid only after confirmation | BR-09 | 6 | Not started |
 | FR-24 | Receipts | Receipt + REPRINT-marked reprint | BR-10 | 6 | Not started |
@@ -47,12 +47,12 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | BR-04 | Stock updates automatically; see available/low/out | Must | FR-10,11,12,14 | Partial (sales wiring in M5/M6) |
 | BR-05 | Owner warned before stock-out | Should | FR-13 | **Partial**: SMS service, retry, adjustment trigger done; sale trigger in M6 |
 | BR-06 | Quick, correct ring-up; totals and sale numbers automatic | Must | FR-15,16,18,19 | Not started |
-| BR-07 | Correct Senior/PWD discounts + store discount codes | Must | FR-17,30 | Not started |
+| BR-07 | Correct Senior/PWD discounts + store discount codes | Must | FR-17,30 | Partial (FR-17 done; code management FR-30 in M7) |
 | BR-08 | Cash payment with correct change | Must | FR-22 | Not started |
 | BR-09 | E-wallet / card payment | Should | FR-23 | Not started |
 | BR-10 | Printed receipt for every sale | Must | FR-24 | Not started |
-| BR-11 | Pause a sale, serve next, resume | Should | FR-20 | Not started |
-| BR-12 | Voids/returns only with owner approval | Must | FR-21 | Not started |
+| BR-11 | Pause a sale, serve next, resume | Should | FR-20 | Done (needs local verification) |
+| BR-12 | Voids/returns only with owner approval | Must | FR-21 | Done (needs local verification); end-to-end only after M6 creates paid sales |
 | BR-13 | Owner checks each cashier's cash at shift start/end | Should | FR-25 | Not started |
 | BR-14 | Daily sales summary without manual counting | Must | FR-26 | Not started |
 | BR-15 | Stock reports; best-selling and slow-moving | Should | FR-27,28 | Not started |
@@ -70,7 +70,7 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | NFR-04 | bcrypt hashes; keys only in server env | **Done M2** (bcryptjs, Zod env) |
 | NFR-05 | JWT on all but login/webhook; role check per endpoint; HTTPS | **Global JwtAuthGuard + RolesGuard done M2** (health also public); HTTPS at deploy (M9) |
 | NFR-06 | No card/wallet data stored; RA 10173 | Only provider reference stored (M6) |
-| NFR-07 | 5-item cash sale <2 min; keyboard+scanner usable; tablet | POS UI (M5/M6) |
+| NFR-07 | 5-item cash sale <2 min; keyboard+scanner usable; tablet | POS screen built M5 (scan bar auto-focus, Enter adds, F2 focus, large buttons); payment step M6 |
 | NFR-08 | External API failure doesn't stop core flow | Adapters + fallbacks (**barcode done M3**; M4, M6) |
 | NFR-09 | Sale+payment+stock atomic; stock never negative | **Stock part done M4** (conditional UPDATE + CHECK + tx); sale part M6 |
 | NFR-10 | 95% availability; daily DB backup | Backup script/doc (M9) |

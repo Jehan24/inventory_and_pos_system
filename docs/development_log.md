@@ -2,6 +2,24 @@
 
 Newest first. One entry per session/milestone.
 
+## 2026-12-11 — Session 2 (cont.) — Milestone 5 (POS sales, FR-15..21)
+**Done**
+- `SalesModule`: `POST /sales` (cart + `SL-YYYY-000001`; returns the cashier's existing OPEN cart), `GET /sales/current`, `GET /sales`, `GET /sales/{id}`, `PATCH /sales/{id}` with one action per call: ADD_ITEM, SET_QUANTITY, REMOVE_ITEM, CLEAR_ITEMS, APPLY_ID_DISCOUNT (Senior/PWD 20% + ID number), APPLY_CODE, REMOVE_DISCOUNT, HOLD, RESUME, CANCEL.
+- `computeTotals` (pure, Decimal, half-up): subtotal, discount, VAT, total — VAT-exclusive assumption isolated in `totals.ts`.
+- FR-14 enforced in the cart: zero-stock/archived items blocked (409), "more than available" returns `warnings`.
+- Hold/resume: one OPEN cart per cashier (user-row lock); resume refreshes prices (notices), drops archived items and invalid codes.
+- FR-21: `POST /sales/{id}/void-requests`, `GET /void-requests`, `PATCH /void-requests/{id}`; approve restores stock for every line (movement VOID/REFUND) + sale VOIDED/REFUNDED + audit in one transaction; reject needs a note; e-wallet/card sales flagged `manualProviderRefund`.
+- `GET /discount-codes/validate` (read-only).
+- Frontend: POS screen (scan bar, cart, qty +/−, totals, discount dialog, Hold, Clear, Cancel, disabled Pay), Held Sales, My Sales (+ request void/refund), Admin Void/Refund Approvals; sale status badges; nav active-link fix.
+- Tests: totals, sales service, void requests, schemas.
+- `system_overview.md` refreshed (progress table, BRL-25..31, known issues 23-29, M6 plan).
+
+**Not verified:** not compiled/run in the authoring environment (no network).
+
+**Note for testing:** paid sales do not exist until Milestone 6, so approving a void/refund end-to-end can only be tried after M6. Until then it is covered by unit tests.
+
+**Next:** Milestone 6 (payments, receipts, shifts).
+
 ## 2026-12-11 — Session 2 (cont.) — Milestone 4 (Inventory control, FR-08..14)
 **Done**
 - `StockService` — the only code that changes `products.stock_qty`: `increase`, `decrease` (conditional UPDATE, 409 `INSUFFICIENT_STOCK`), always writes a `stock_movements` row with `balanceAfter`; `checkAvailability` for FR-14.

@@ -18,12 +18,13 @@ Roles: `ADMIN` (Admin/Owner), `INVENTORY_STAFF`, `CASHIER`. Customers do not use
 | GET /stock/movements | Y | Y | | FR-12 |
 | GET /stock/levels (+) | Y | Y | Y | FR-11 incl. cashier; no cost prices |
 | GET /sms-logs (+) | Y | | | verify FR-13 |
-| POST /sales, PATCH /sales/{id} | | | Y | cashier owns own sales |
+| POST /sales, PATCH /sales/{id}, GET /sales, GET /sales/current | | | Y | cashier owns own sales |
 | GET /sales/{id} | Y | | Y | cashier: own only |
 | POST /sales/{id}/payments | | | Y | |
 | GET /sales/{id}/receipt | | | Y | reprint audited |
 | POST /sales/{id}/void-requests | | | Y | |
 | GET /void-requests (+) | Y | | Y(own) | |
+| GET /discount-codes/validate (+) | Y | | Y | read-only |
 | PATCH /void-requests/{id} | Y | | | approve/reject |
 | POST /webhooks/payment | public | | | HMAC signature verified |
 | POST /shifts/open, /shifts/close | | | Y | |

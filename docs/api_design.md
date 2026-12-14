@@ -4,7 +4,7 @@ Base path `/api/v1`. JSON only. Swagger UI: `/api/docs`. Auth: `Authorization: B
 Error format (all errors): `{ "error": { "code": "NOT_FOUND", "message": "Product not found", "details": [...optional] } }`
 Codes: `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `FORBIDDEN`(403), `NOT_FOUND`(404), `CONFLICT`(409), `INTERNAL_ERROR`(500).
 
-Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, `DUPLICATE_BARCODE`, `DUPLICATE_SKU`, `DUPLICATE_NAME`, `CATEGORY_IN_USE`, `INSUFFICIENT_STOCK`; 403: `ACCOUNT_DEACTIVATED`.
+Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, `DUPLICATE_BARCODE`, `DUPLICATE_SKU`, `DUPLICATE_NAME`, `CATEGORY_IN_USE`, `INSUFFICIENT_STOCK`, `OUT_OF_STOCK`, `ARCHIVED`, `SALE_NOT_EDITABLE`, `EMPTY_SALE`, `OPEN_SALE_EXISTS`, `SALE_NOT_HELD`, `SALE_NOT_CANCELLABLE`, `SALE_NOT_COMPLETED`, `REQUEST_PENDING`, `ALREADY_DECIDED`; 403: `ACCOUNT_DEACTIVATED`.
 
 ## SRS §7.3 endpoints (all required)
 | # | Method | Path | FR | Milestone |
@@ -19,13 +19,13 @@ Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, 
 | 8 | POST | /stock/in | FR-08, 12 | 4 (done) |
 | 9 | POST | /stock/adjustments | FR-09, 12, 13 | 4 (done) |
 | 10 | GET | /stock/movements | FR-12 | 4 (done) |
-| 11 | POST | /sales | FR-15, 19 | 5 |
-| 12 | PATCH | /sales/{id} (cart edit, hold, resume, discount) | FR-16, 17, 18, 20 | 5 |
-| 13 | GET | /sales/{id} | FR-15 | 5 |
+| 11 | POST | /sales | FR-15, 19 | 5 (done) |
+| 12 | PATCH | /sales/{id} (cart edit, hold, resume, discount) | FR-16, 17, 18, 20 | 5 (done) |
+| 13 | GET | /sales/{id} | FR-15 | 5 (done) |
 | 14 | POST | /sales/{id}/payments | FR-22, 23, 10 | 6 |
 | 15 | GET | /sales/{id}/receipt | FR-24 | 6 |
-| 16 | POST | /sales/{id}/void-requests | FR-21 | 5 |
-| 17 | PATCH | /void-requests/{id} | FR-21, 10 | 5 |
+| 16 | POST | /sales/{id}/void-requests | FR-21 | 5 (done) |
+| 17 | PATCH | /void-requests/{id} | FR-21, 10 | 5 (done) |
 | 18 | POST | /webhooks/payment | FR-23 | 6 |
 | 19 | POST | /shifts/open | FR-25 | 6 |
 | 20 | POST | /shifts/close | FR-25 | 6 |
@@ -50,9 +50,11 @@ Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, 
 | GET | /products/{id} | single product | 3 (done) |
 | GET | /stock/levels | In/Low/Out status list with search+filter (FR-11) | 4 (done) |
 | GET | /sms-logs | view SMS alerts / verify FR-13 (admin) | 4 (done) |
-| GET | /sales?status=HELD | held sales screen (FR-20) | 5 |
-| GET | /void-requests?status= | approvals screen | 5 |
-| GET, POST, PATCH | /discount-codes | FR-17/30 | 5 (read), 7 (manage) |
+| GET | /sales?status= | own sales list; HELD = held sales screen (FR-20) | 5 (done) |
+| GET | /sales/current | cashier's open cart (POS screen reload) | 5 (done) |
+| GET | /void-requests?status= | approvals screen (admin all, cashier own) | 5 (done) |
+| GET /discount-codes/validate?code= | FR-17 read-only check | 5 (done) |
+| POST, PATCH /discount-codes | FR-30 admin management | 7 |
 | GET | /shifts/current | cashier shift state | 6 |
 | GET | /reports/*.csv / .pdf (or `?format=`) | export (FR-28) | 7 |
 | GET | /health | liveness + DB ping (public, no data) | 1 |
@@ -68,3 +70,19 @@ Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, 
 Money values in responses are strings with 2 decimals (e.g. `"25.00"`); in requests they are numbers.
 
 Swagger: every controller uses `@ApiTags`, `@ApiBearerAuth`, `@ApiOperation`, and documents error responses.
+
+## PATCH /sales/{id} — actions (M5)
+One action per request, body `{ "action": ..., ... }`:
+| action | extra fields | allowed when |
+|---|---|---|
+| ADD_ITEM | productId, quantity (default 1) | OPEN |
+| SET_QUANTITY | productId, quantity | OPEN |
+| REMOVE_ITEM | productId | OPEN |
+| CLEAR_ITEMS | — | OPEN |
+| APPLY_ID_DISCOUNT | discountType SENIOR_CITIZEN or PWD, idNumber | OPEN |
+| APPLY_CODE | code | OPEN |
+| REMOVE_DISCOUNT | — | OPEN |
+| HOLD | — | OPEN with >= 1 item |
+| RESUME | — | HELD, and cashier has no other OPEN cart |
+| CANCEL | — | OPEN or HELD (unpaid only) |
+Response = full sale + `warnings[]` (FR-14) + `notices[]` (e.g. price changes on RESUME).

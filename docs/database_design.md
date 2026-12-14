@@ -86,3 +86,14 @@ Key = `<PREFIX>-<year in Asia/Manila>`; value = last number used. Prefixes: `SI`
 
 ## Stock integrity (implemented in M4)
 `StockService.decrease` runs `UPDATE products SET stock_qty = stock_qty - n WHERE id = ? AND stock_qty >= n`; zero affected rows = 409 `INSUFFICIENT_STOCK`. Every change inserts a `stock_movements` row (`quantity` signed, `balance_after`). The CHECK constraint is a second line of defence.
+
+## Sale lifecycle (implemented in M5, completed in M6)
+```
+OPEN --HOLD--> HELD --RESUME--> OPEN
+OPEN/HELD --CANCEL--> VOIDED            (unpaid: no approval, no stock effect)
+OPEN --pay (M6)--> PENDING_PAYMENT (e-wallet/card) --confirmed--> COMPLETED
+OPEN --cash (M6)--> COMPLETED           (stock deducted here, one transaction)
+COMPLETED --approved void--> VOIDED     (stock restored, movement type VOID)
+COMPLETED --approved refund--> REFUNDED (stock restored, movement type REFUND)
+```
+`sale_items` keep a snapshot of name, barcode, unit price and unit cost. `sales.discount_*` columns hold the discount type, the Senior/PWD ID number or the code reference; `discount_amount`, `vat_amount`, `subtotal` and `total` are recomputed after every cart change by `computeTotals`.
