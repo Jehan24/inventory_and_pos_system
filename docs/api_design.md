@@ -1,10 +1,10 @@
 # API Design
 
-Base path `/api/v1`. JSON only. Swagger UI: `/api/docs`. Auth: `Authorization: Bearer <JWT>`.
+Base path `/api/v1`. JSON only (except CSV/PDF report downloads). Swagger UI: `/api/docs`. Auth: `Authorization: Bearer <JWT>`.
 Error format (all errors): `{ "error": { "code", "message", "details": [...optional] } }`
 Codes: `VALIDATION_ERROR`(400), `UNAUTHORIZED`(401), `FORBIDDEN`(403), `NOT_FOUND`(404), `CONFLICT`(409), `INTERNAL_ERROR`(500).
 
-Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, `DUPLICATE_BARCODE`, `DUPLICATE_SKU`, `DUPLICATE_NAME`, `CATEGORY_IN_USE`, `INSUFFICIENT_STOCK`, `OUT_OF_STOCK`, `ARCHIVED`, `SALE_NOT_EDITABLE`, `EMPTY_SALE`, `OPEN_SALE_EXISTS`, `SALE_NOT_HELD`, `SALE_NOT_CANCELLABLE`, `SALE_NOT_COMPLETED`, `SALE_NOT_PAYABLE`, `SALE_NOT_PENDING`, `REQUEST_PENDING`, `ALREADY_DECIDED`, `OPEN_SHIFT_EXISTS`, `NO_OPEN_SHIFT`, `UNFINISHED_SALES_EXIST`; 401: `INVALID_WEBHOOK_SIGNATURE`; 403: `ACCOUNT_DEACTIVATED`; 503: `PAYMENT_UNAVAILABLE`.
+Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, `DUPLICATE_BARCODE`, `DUPLICATE_SKU`, `DUPLICATE_NAME`, `DUPLICATE_CODE`, `CATEGORY_IN_USE`, `INSUFFICIENT_STOCK`, `OUT_OF_STOCK`, `ARCHIVED`, `SALE_NOT_EDITABLE`, `EMPTY_SALE`, `OPEN_SALE_EXISTS`, `SALE_NOT_HELD`, `SALE_NOT_CANCELLABLE`, `SALE_NOT_COMPLETED`, `SALE_NOT_PAYABLE`, `SALE_NOT_PENDING`, `REQUEST_PENDING`, `ALREADY_DECIDED`, `OPEN_SHIFT_EXISTS`, `NO_OPEN_SHIFT`, `UNFINISHED_SALES_EXIST`; 401: `INVALID_WEBHOOK_SIGNATURE`; 403: `ACCOUNT_DEACTIVATED`; 503: `PAYMENT_UNAVAILABLE`.
 
 ## SRS §7.3 endpoints (all required)
 | # | Method | Path | FR | Milestone |
@@ -29,13 +29,13 @@ Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, 
 | 18 | POST | /webhooks/payment | FR-23 | 6 (done) |
 | 19 | POST | /shifts/open | FR-25 | 6 (done) |
 | 20 | POST | /shifts/close | FR-25 | 6 (done) |
-| 21 | GET | /reports/daily-sales?date= | FR-26 | 7 |
-| 22 | GET | /reports/inventory | FR-27 | 7 |
-| 23 | GET | /reports/top-products?from=&to= | FR-28 | 7 |
-| 24 | GET | /audit-logs | FR-29 | 7 |
+| 21 | GET | /reports/daily-sales?date= | FR-26 | 7 (done) |
+| 22 | GET | /reports/inventory | FR-27 | 7 (done) |
+| 23 | GET | /reports/top-products?from=&to= | FR-28 | 7 (done) |
+| 24 | GET | /audit-logs | FR-29 | 7 (done) |
 | 25 | POST | /users | FR-03 | 2 (done) |
 | 26 | PATCH | /users/{id} | FR-03 | 2 (done) |
-| 27 | GET, PATCH | /settings | FR-30 | 7 |
+| 27 | GET, PATCH | /settings | FR-30 | 7 (done) |
 
 ## Additional endpoints (needed to satisfy FRs; not listed in SRS §7.3)
 | Method | Path | Reason | Milestone |
@@ -54,11 +54,11 @@ Custom business-rule error codes (HTTP 409): `SELF_MODIFICATION`, `LAST_ADMIN`, 
 | GET | /sales/current | cashier's open/pending cart (POS screen reload) | 5 (done, updated M6) |
 | GET | /void-requests?status= | approvals screen (admin all, cashier own) | 5 (done) |
 | GET | /discount-codes/validate?code= | FR-17 read-only check | 5 (done) |
-| POST, PATCH | /discount-codes | FR-30 admin management | 7 |
+| GET, POST, PATCH | /discount-codes, /discount-codes/{id} | FR-30 admin management | 7 (done) |
 | GET | /shifts/current | cashier shift state + live drawer summary | 6 (done) |
 | POST | /sales/{id}/payments/reopen | supersede pending e-wallet/card attempt and return sale to OPEN (switch to cash) | 6 (done) |
 | POST | /dev/payments/{ref}/simulate | dev-only: simulate PayMongo status callback (disabled when `PAYMENT_MODE=live`) | 6 (done) |
-| GET | /reports/*.csv / .pdf (or `?format=`) | export (FR-28) | 7 |
+| GET | /reports/*.csv / .pdf (and `?format=csv\|pdf`) | CSV & PDF report exports (FR-28) | 7 (done) |
 | GET | /health | liveness + DB ping (public, no data) | 1 |
 
 ## External integrations (server-side adapters)

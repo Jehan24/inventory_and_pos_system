@@ -1,7 +1,12 @@
 import { Global, Module } from '@nestjs/common';
+import { AuditController } from './audit.controller';
 import { AuditService } from './audit.service';
 
-/** Global so any feature module can inject AuditService. The viewer endpoint (GET /audit-logs) arrives in Milestone 7. */
+/** Global so any feature module can inject AuditService; exposes GET /audit-logs for Admin (FR-29). */
 @Global()
-@Module({ providers: [AuditService], exports: [AuditService] })
+@Module({
+  controllers: [AuditController],
+  providers: [AuditService],
+  exports: [AuditService],
+})
 export class AuditModule {}

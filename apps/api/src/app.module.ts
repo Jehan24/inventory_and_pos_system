@@ -14,7 +14,9 @@ import { InventoryModule } from './modules/inventory/inventory.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ProductsModule } from './modules/products/products.module';
 import { ReceiptsModule } from './modules/receipts/receipts.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { SalesModule } from './modules/sales/sales.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { ShiftsModule } from './modules/shifts/shifts.module';
 import { SmsModule } from './modules/sms/sms.module';
 import { SuppliersModule } from './modules/suppliers/suppliers.module';
@@ -39,8 +41,9 @@ import { PrismaModule } from './prisma/prisma.module';
     SalesModule,
     PaymentsModule,
     ReceiptsModule,
+    ReportsModule,
+    SettingsModule,
     HealthModule,
-    // Milestone 7: ReportsModule, AuditLogsModule, SettingsModule, DiscountCodesAdmin
   ],
   providers: [
     // Order matters: authenticate first, then authorize. Applies to EVERY route (NFR-05).

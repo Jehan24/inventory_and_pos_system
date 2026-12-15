@@ -28,6 +28,8 @@ export const AuditAction = {
   SHIFT_CLOSED: 'SHIFT_CLOSED',
   STOCK_IN: 'STOCK_IN',
   STOCK_ADJUSTMENT: 'STOCK_ADJUSTMENT',
-  // Added by later milestones: SETTINGS_CHANGED, ...
+  SETTINGS_CHANGED: 'SETTINGS_CHANGED',
+  DISCOUNT_CODE_CREATED: 'DISCOUNT_CODE_CREATED',
+  DISCOUNT_CODE_UPDATED: 'DISCOUNT_CODE_UPDATED',
 } as const;
 export type AuditActionName = (typeof AuditAction)[keyof typeof AuditAction];

@@ -22,8 +22,10 @@ export const NAV: { href: string; label: string; roles: Role[] }[] = [
   { href: '/inventory/adjustments', label: 'Stock Adjustment', roles: ['ADMIN', 'INVENTORY_STAFF'] },
   { href: '/inventory/stock-levels', label: 'Stock Levels', roles: ALL_ROLES },
   { href: '/inventory/movements', label: 'Stock Movement', roles: ['ADMIN', 'INVENTORY_STAFF'] },
+  { href: '/reports', label: 'Reports', roles: ['ADMIN', 'INVENTORY_STAFF'] },
   { href: '/admin/approvals', label: 'Void / Refund Approvals', roles: ['ADMIN'] },
   { href: '/admin/users', label: 'Staff Accounts', roles: ['ADMIN'] },
   { href: '/admin/sms-logs', label: 'SMS Alerts', roles: ['ADMIN'] },
-  // Milestone 7: Reports, Audit Log, Settings
+  { href: '/admin/audit-logs', label: 'Audit Logs', roles: ['ADMIN'] },
+  { href: '/admin/settings', label: 'Settings', roles: ['ADMIN'] },
 ];

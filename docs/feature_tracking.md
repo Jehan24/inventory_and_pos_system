@@ -15,27 +15,27 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | FR-07 | Product Mgmt | No duplicate barcode or SKU | BR-02 | 3 | Done |
 | FR-08 | Inventory | Stock-in (supplier, date, items, qty, cost) increases stock | BR-03 | 4 | Done |
 | FR-09 | Inventory | Stock adjustment with required reason + note | BR-03 | 4 | Done |
-| FR-10 | Inventory | Auto deduct on completed sale; restore on void/refund | BR-04 | 4 (service) / 6 (wired) | Done (needs local verification) |
+| FR-10 | Inventory | Auto deduct on completed sale; restore on void/refund | BR-04 | 4 (service) / 6 (wired) | Done |
 | FR-11 | Inventory | Stock list with In/Low/Out label, search + filter | BR-04 | 4 | Done |
 | FR-12 | Inventory | Stock movement history (date, type, qty, user, ref no) | BR-03, BR-04 | 4 | Done |
-| FR-13 | Inventory | SMS to owner at reorder level (1 per product per day) | BR-05 | 4 (service) / 6 (sale trigger) | Done (needs local verification) |
+| FR-13 | Inventory | SMS to owner at reorder level (1 per product per day) | BR-05 | 4 (service) / 6 (sale trigger) | Done |
 | FR-14 | Inventory | Warn if cart qty > stock; block zero-stock items | BR-04 | 4 (helper) / 5 (enforced) | Done |
 | FR-15 | POS | Add items by barcode scan or name search | BR-06 | 5 | Done |
 | FR-16 | POS | Change qty / remove / clear cart items | BR-06 | 5 | Done |
-| FR-17 | POS | Senior/PWD 20% (ID recorded) or admin discount code | BR-07 | 5 | Done; admin management of codes in M7 (FR-30) |
+| FR-17 | POS | Senior/PWD 20% (ID recorded) or admin discount code | BR-07 | 5 (POS) / 7 (admin CRUD) | Done (needs M7 local verification) |
 | FR-18 | POS | Auto subtotal, discount, VAT, total | BR-06 | 5 | Done |
 | FR-19 | POS | Unique transaction number SL-YYYY-000001 | BR-06 | 5 | Done |
 | FR-20 | POS | Hold and resume sale | BR-11 | 5 | Done |
-| FR-21 | POS | Void/refund request with reason; admin approve/reject; restores stock | BR-12 | 5 | Done (ready for end-to-end testing with M6 paid sales) |
-| FR-22 | Payments | Cash payment + change | BR-08 | 6 | Done (needs local verification) |
-| FR-23 | Payments | E-wallet/card via Payment API; paid only after confirmation | BR-09 | 6 | Done (needs local verification) |
-| FR-24 | Receipts | Receipt + REPRINT-marked reprint | BR-10 | 6 | Done (needs local verification) |
-| FR-25 | Shifts | Open shift (start cash), close (counted vs expected) | BR-13 | 6 | Done (needs local verification) |
-| FR-26 | Reports | Daily sales by payment method, cashier, category | BR-14 | 7 | Not started |
-| FR-27 | Reports | Inventory report: stock, low-stock, movements by date range | BR-15 | 7 | Not started |
-| FR-28 | Reports | Top/slow products; CSV/PDF export | BR-15 | 7 | Not started |
-| FR-29 | Audit | Audit log of key actions, admin view | BR-16 | 7 (viewer) / 2-6 (writes) | In progress (writes done through M6; viewer in M7) |
-| FR-30 | Settings | Store name, VAT, default reorder level, discount codes, SMS number | BR-07, BR-17 | 7 | Not started |
+| FR-21 | POS | Void/refund request with reason; admin approve/reject; restores stock | BR-12 | 5 | Done |
+| FR-22 | Payments | Cash payment + change | BR-08 | 6 | Done |
+| FR-23 | Payments | E-wallet/card via Payment API; paid only after confirmation | BR-09 | 6 | Done |
+| FR-24 | Receipts | Receipt + REPRINT-marked reprint | BR-10 | 6 | Done |
+| FR-25 | Shifts | Open shift (start cash), close (counted vs expected) | BR-13 | 6 | Done |
+| FR-26 | Reports | Daily sales by payment method, cashier, category | BR-14 | 7 | Done (needs local verification) |
+| FR-27 | Reports | Inventory report: stock, low-stock, movements by date range | BR-15 | 7 | Done (needs local verification) |
+| FR-28 | Reports | Top/slow products; CSV/PDF export | BR-15 | 7 | Done (needs local verification) |
+| FR-29 | Audit | Audit log of key actions, admin view | BR-16 | 7 (viewer) / 2-7 (writes) | Done (needs local verification) |
+| FR-30 | Settings | Store name, VAT, default reorder level, discount codes, SMS number | BR-07, BR-17 | 7 | Done (needs local verification) |
 
 ## Business requirements (BRD §7) → SRS
 
@@ -44,20 +44,20 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 | BR-01 | Authorized staff only; owner controls access | Must | FR-01,02,03 | Done |
 | BR-02 | One accurate product list (barcodes, prices, categories, suppliers) | Must | FR-04..07 | Done |
 | BR-03 | Record deliveries and stock corrections | Must | FR-08,09,12 | Done |
-| BR-04 | Stock updates automatically; see available/low/out | Must | FR-10,11,12,14 | Done (needs M6 local verification) |
-| BR-05 | Owner warned before stock-out | Should | FR-13 | Done (needs M6 local verification) |
+| BR-04 | Stock updates automatically; see available/low/out | Must | FR-10,11,12,14 | Done |
+| BR-05 | Owner warned before stock-out | Should | FR-13 | Done |
 | BR-06 | Quick, correct ring-up; totals and sale numbers automatic | Must | FR-15,16,18,19 | Done |
-| BR-07 | Correct Senior/PWD discounts + store discount codes | Must | FR-17,30 | Partial (FR-17 done; code management FR-30 in M7) |
-| BR-08 | Cash payment with correct change | Must | FR-22 | Done (needs local verification) |
-| BR-09 | E-wallet / card payment | Should | FR-23 | Done (needs local verification) |
-| BR-10 | Printed receipt for every sale | Must | FR-24 | Done (needs local verification) |
+| BR-07 | Correct Senior/PWD discounts + store discount codes | Must | FR-17,30 | Done (needs M7 local verification) |
+| BR-08 | Cash payment with correct change | Must | FR-22 | Done |
+| BR-09 | E-wallet / card payment | Should | FR-23 | Done |
+| BR-10 | Printed receipt for every sale | Must | FR-24 | Done |
 | BR-11 | Pause a sale, serve next, resume | Should | FR-20 | Done |
 | BR-12 | Voids/returns only with owner approval | Must | FR-21 | Done |
-| BR-13 | Owner checks each cashier's cash at shift start/end | Should | FR-25 | Done (needs local verification) |
-| BR-14 | Daily sales summary without manual counting | Must | FR-26 | Not started |
-| BR-15 | Stock reports; best-selling and slow-moving | Should | FR-27,28 | Not started |
-| BR-16 | Owner sees who did important actions | Should | FR-29 | In progress (writes done; viewer in M7) |
-| BR-17 | Owner changes settings without a programmer | Could | FR-30 | Not started |
+| BR-13 | Owner checks each cashier's cash at shift start/end | Should | FR-25 | Done |
+| BR-14 | Daily sales summary without manual counting | Must | FR-26 | Done (needs local verification) |
+| BR-15 | Stock reports; best-selling and slow-moving | Should | FR-27,28 | Done (needs local verification) |
+| BR-16 | Owner sees who did important actions | Should | FR-29 | Done (needs local verification) |
+| BR-17 | Owner changes settings without a programmer | Could | FR-30 | Done (needs local verification) |
 | BR-18 | Online selling, loyalty, branches | Could (future) | Out of scope this version | Out of scope |
 
 ## Non-functional requirements (SRS §4)
@@ -78,8 +78,8 @@ Status values: `Not started` | `In progress` | `Done` | `Blocked`. Update after 
 
 ## Business objectives (BRD §3) — measurement hooks
 
-- OBJ-01 checkout time: `sales.created_at` -> `completed_at`.
-- OBJ-03 stock accuracy: inventory report vs shelf count (M7).
-- OBJ-04 same-day low-stock alert: `sms_logs`.
-- OBJ-05 daily summary <5 min: FR-26.
-- OBJ-06 cashless share >=15%: FR-26 payment-method breakdown.
+- OBJ-01 checkout time: `sales.created_at` -> `completed_at` (**reported in FR-26 `avgCheckoutSeconds`**).
+- OBJ-03 stock accuracy: inventory report vs shelf count (**FR-27**).
+- OBJ-04 same-day low-stock alert: `sms_logs` (**FR-13**).
+- OBJ-05 daily summary <5 min: **FR-26**.
+- OBJ-06 cashless share >=15%: **FR-26 `cashlessSharePercent`**.
