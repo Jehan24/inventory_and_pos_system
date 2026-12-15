@@ -11,9 +11,11 @@ export const ALL_ROLES: Role[] = ['ADMIN', 'INVENTORY_STAFF', 'CASHIER'];
 /** Sidebar menu per role (FR-01). The API enforces permissions; this only hides links. */
 export const NAV: { href: string; label: string; roles: Role[] }[] = [
   { href: '/dashboard', label: 'Dashboard', roles: ALL_ROLES },
+  { href: '/pos/shift', label: 'Open / Close Shift', roles: ['CASHIER'] },
   { href: '/pos', label: 'POS Sale', roles: ['CASHIER'] },
   { href: '/pos/held', label: 'Held Sales', roles: ['CASHIER'] },
   { href: '/pos/sales', label: 'My Sales', roles: ['CASHIER'] },
+  { href: '/pos/receipts', label: 'Receipt Reprint', roles: ['CASHIER'] },
   { href: '/inventory/products', label: 'Products', roles: ['ADMIN', 'INVENTORY_STAFF'] },
   { href: '/inventory/categories-suppliers', label: 'Categories & Suppliers', roles: ['ADMIN', 'INVENTORY_STAFF'] },
   { href: '/inventory/stock-in', label: 'Stock-In', roles: ['INVENTORY_STAFF'] }, // SRS 7.3: Inventory only
@@ -23,5 +25,5 @@ export const NAV: { href: string; label: string; roles: Role[] }[] = [
   { href: '/admin/approvals', label: 'Void / Refund Approvals', roles: ['ADMIN'] },
   { href: '/admin/users', label: 'Staff Accounts', roles: ['ADMIN'] },
   { href: '/admin/sms-logs', label: 'SMS Alerts', roles: ['ADMIN'] },
-  // Milestone 6+: Open/Close Shift, Receipt Reprint; Milestone 7: Reports, Audit Log, Settings
+  // Milestone 7: Reports, Audit Log, Settings
 ];

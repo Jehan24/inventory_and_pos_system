@@ -9,11 +9,14 @@ import { HealthModule } from './health/health.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BarcodeModule } from './modules/barcode/barcode.module';
-import { InventoryModule } from './modules/inventory/inventory.module';
-import { SalesModule } from './modules/sales/sales.module';
-import { SmsModule } from './modules/sms/sms.module';
 import { CategoriesModule } from './modules/categories/categories.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { ProductsModule } from './modules/products/products.module';
+import { ReceiptsModule } from './modules/receipts/receipts.module';
+import { SalesModule } from './modules/sales/sales.module';
+import { ShiftsModule } from './modules/shifts/shifts.module';
+import { SmsModule } from './modules/sms/sms.module';
 import { SuppliersModule } from './modules/suppliers/suppliers.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -32,9 +35,12 @@ import { PrismaModule } from './prisma/prisma.module';
     BarcodeModule,
     SmsModule,
     InventoryModule,
+    ShiftsModule,
     SalesModule,
+    PaymentsModule,
+    ReceiptsModule,
     HealthModule,
-    // Milestone 6+: PaymentsModule, ReceiptsModule, ShiftsModule, ...
+    // Milestone 7: ReportsModule, AuditLogsModule, SettingsModule, DiscountCodesAdmin
   ],
   providers: [
     // Order matters: authenticate first, then authorize. Applies to EVERY route (NFR-05).

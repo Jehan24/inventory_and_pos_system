@@ -1,19 +1,24 @@
 'use client';
 
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth-provider';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useStockLevels } from '@/hooks/use-inventory';
+import { useCurrentShift } from '@/hooks/use-shifts';
 import { api } from '@/lib/api';
+import { formatPeso } from '@/lib/format';
 import { ROLE_LABEL } from '@/lib/roles';
 
 interface Health { status: 'ok' | 'degraded'; database: 'up' | 'down' }
 
-/** Placeholder dashboard. Real cards (sales today, low stock, pending approvals) arrive in Milestones 4-7. */
+/** Dashboard overview. Reports cards arrive in Milestone 7. */
 export default function DashboardPage() {
   const { user } = useAuth();
   const { data } = useQuery({ queryKey: ['health'], queryFn: () => api<Health>('/health') });
   const levels = useStockLevels({ page: 1, pageSize: 1 });
+  const shift = useCurrentShift(user?.role === 'CASHIER');
   if (!user) return null;
 
   return (
@@ -38,6 +43,24 @@ export default function DashboardPage() {
             <p>Out of stock: <strong className="text-red-700">{levels.data?.summary.outOfStock ?? '…'}</strong></p>
           </CardContent>
         </Card>
+        {user.role === 'CASHIER' && (
+          <Card>
+            <CardHeader><CardTitle>Shift status</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {shift.data?.shift ? (
+                <>
+                  <p>Open since {new Date(shift.data.shift.openedAt).toLocaleTimeString()}</p>
+                  <p>Expected drawer: <strong>{formatPeso(shift.data.shift.summary.expectedCash)}</strong></p>
+                </>
+              ) : (
+                <p className="text-muted-foreground">{shift.isLoading ? 'Checking…' : 'No open shift'}</p>
+              )}
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/pos/shift">{shift.data?.shift ? 'Manage / Close Shift' : 'Open Shift'}</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

@@ -7,7 +7,8 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import type { Env } from './config/env';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  // rawBody is required so POST /webhooks/payment can verify HMAC-SHA256 signatures over the exact payload bytes.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 
   app.use(helmet());

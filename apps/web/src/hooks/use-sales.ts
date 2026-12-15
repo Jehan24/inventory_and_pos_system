@@ -3,21 +3,30 @@ import { api } from '@/lib/api';
 
 export type SaleStatus = 'OPEN' | 'HELD' | 'PENDING_PAYMENT' | 'COMPLETED' | 'VOIDED' | 'REFUNDED';
 export type DiscountKind = 'SENIOR_CITIZEN' | 'PWD' | 'CODE';
+export type PaymentMethod = 'CASH' | 'EWALLET' | 'CARD';
+export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED';
 
 export interface SaleItem {
   id: number; productId: number; productName: string; barcode: string | null;
   unitPrice: string; quantity: number; lineTotal: string;
+}
+export interface Payment {
+  id: number; method: PaymentMethod; amount: string;
+  tendered: string | null; changeGiven: string | null;
+  status: PaymentStatus; providerRef: string | null; checkoutUrl: string | null;
+  failureReason: string | null; confirmedAt: string | null; createdAt: string;
 }
 export interface StockWarning {
   productId: number; name: string | null; requested: number; available: number;
   status: 'OK' | 'EXCEEDS_STOCK' | 'OUT_OF_STOCK' | 'NOT_FOUND' | 'ARCHIVED'; blocked: boolean; message: string | null;
 }
 export interface Sale {
-  id: number; transactionNo: string; status: SaleStatus;
+  id: number; transactionNo: string; status: SaleStatus; shiftId?: number | null;
   subtotal: string; discountType: DiscountKind | null; discountIdNumber: string | null; discountAmount: string;
   vatRate: string; vatAmount: string; total: string;
   heldAt: string | null; completedAt: string | null; createdAt: string;
   items: SaleItem[];
+  payments?: Payment[];
   discountCode: { code: string; description: string | null; kind: 'PERCENT' | 'FIXED'; value: string } | null;
   warnings?: StockWarning[]; notices?: string[];
 }
@@ -66,7 +75,8 @@ export function useSaleAction() {
     mutationFn: ({ id, action }: { id: number; action: SaleAction }) =>
       api<Sale>(`/sales/${id}`, { method: 'PATCH', body: JSON.stringify(action) }),
     onSuccess: (sale) => {
-      qc.setQueryData(CURRENT_KEY, { sale: sale.status === 'OPEN' ? sale : null });
+      const active = sale.status === 'OPEN' || sale.status === 'PENDING_PAYMENT';
+      qc.setQueryData(CURRENT_KEY, { sale: active ? sale : null });
       void qc.invalidateQueries({ queryKey: ['sales'] });
     },
   });
@@ -104,6 +114,7 @@ export function useDecideVoid() {
       void qc.invalidateQueries({ queryKey: ['void-requests'] });
       void qc.invalidateQueries({ queryKey: ['stock'] });
       void qc.invalidateQueries({ queryKey: ['products'] });
+      void qc.invalidateQueries({ queryKey: ['shift'] });
     },
   });
 }

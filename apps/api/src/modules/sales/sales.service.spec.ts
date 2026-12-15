@@ -16,7 +16,7 @@ const item = (o: Record<string, unknown> = {}) => ({
   unitPrice: D('25.00'), unitCost: D('20.00'), quantity: 2, lineTotal: D('50.00'), ...o,
 });
 const sale = (o: Record<string, unknown> = {}) => ({
-  id: 1, transactionNo: 'SL-2026-000001', status: 'OPEN', cashierId: 3, vatRate: D('12.00'), total: D('0'),
+  id: 1, transactionNo: 'SL-2026-000001', status: 'OPEN', cashierId: 3, shiftId: 10, vatRate: D('12.00'), total: D('0'),
   discountType: null, discountCodeId: null, items: [] as ReturnType<typeof item>[], ...o,
 });
 const product = (o: Record<string, unknown> = {}) => ({
@@ -40,14 +40,16 @@ describe('SalesService', () => {
   beforeEach(() => {
     tx = {
       $queryRaw: jest.fn(),
+      shift: { findFirst: jest.fn().mockResolvedValue({ id: 10 }) },
       sale: { findUnique: jest.fn(), findFirst: jest.fn(), findUniqueOrThrow: jest.fn(), create: jest.fn(), update: jest.fn() },
       saleItem: { create: jest.fn(), update: jest.fn(), delete: jest.fn(), deleteMany: jest.fn() },
+      payment: { updateMany: jest.fn() },
       product: { findUnique: jest.fn() },
       setting: { findUnique: jest.fn().mockResolvedValue({ vatRate: D('12.00') }) },
       discountCode: { findUnique: jest.fn() },
     };
     prisma = {
-      sale: { findUnique: jest.fn().mockResolvedValue({ ...sale(), items: [], discountCode: null, cashier: { id: 3, fullName: 'Cash One' } }), findFirst: jest.fn(), findMany: jest.fn(), count: jest.fn() },
+      sale: { findUnique: jest.fn().mockResolvedValue({ ...sale(), items: [], discountCode: null, cashier: { id: 3, fullName: 'Cash One' }, payments: [] }), findFirst: jest.fn(), findMany: jest.fn(), count: jest.fn() },
       $transaction: jest.fn((arg: unknown) => (typeof arg === 'function' ? (arg as (t: unknown) => unknown)(tx) : Promise.all(arg as unknown[]))),
     };
     stock = { checkAvailability: jest.fn().mockResolvedValue([{ productId: 5, status: 'OK', blocked: false, message: null }]) };
@@ -56,18 +58,24 @@ describe('SalesService', () => {
     service = new SalesService(prisma as unknown as PrismaService, stock as unknown as StockService, sequences as unknown as SequenceService, audit as unknown as AuditService);
   });
 
-  describe('create (FR-15, FR-19)', () => {
-    it('starts a cart with an SL-YYYY-000001 number and the current VAT rate', async () => {
+  describe('create (FR-15, FR-19, FR-25)', () => {
+    it('starts a cart with an SL-YYYY-000001 number, open shiftId and the current VAT rate', async () => {
       tx.sale.findFirst.mockResolvedValue(null);
       tx.sale.create.mockResolvedValue({ id: 1 });
       await service.create(cashier);
       expect(sequences.nextNumber).toHaveBeenCalledWith(tx, 'SL');
-      expect(tx.sale.create.mock.calls[0][0].data).toMatchObject({ transactionNo: 'SL-2026-000001', cashierId: 3, status: 'OPEN' });
+      expect(tx.sale.create.mock.calls[0][0].data).toMatchObject({ transactionNo: 'SL-2026-000001', cashierId: 3, shiftId: 10, status: 'OPEN' });
       expect(tx.sale.create.mock.calls[0][0].data.vatRate.toString()).toBe('12');
     });
 
+    it('refuses to start a sale when the cashier has no open shift (FR-25)', async () => {
+      tx.shift.findFirst.mockResolvedValue(null);
+      await expect(service.create(cashier)).rejects.toMatchObject({ response: { code: 'NO_OPEN_SHIFT' } });
+      expect(tx.sale.create).not.toHaveBeenCalled();
+    });
+
     it('returns the cashier\'s existing open cart instead of creating another', async () => {
-      tx.sale.findFirst.mockResolvedValue({ id: 7 });
+      tx.sale.findFirst.mockResolvedValue({ id: 7, status: 'OPEN', transactionNo: 'SL-2026-000007' });
       await service.create(cashier);
       expect(tx.sale.create).not.toHaveBeenCalled();
       expect(sequences.nextNumber).not.toHaveBeenCalled();
@@ -114,7 +122,7 @@ describe('SalesService', () => {
       tx.product.findUnique.mockResolvedValue(product());
       const warn = { productId: 5, status: 'EXCEEDS_STOCK', blocked: false, message: 'Only 3 of "Sardines" in stock (cart has 5)' };
       stock.checkAvailability.mockResolvedValue([warn]);
-      prisma.sale.findUnique.mockResolvedValue({ ...sale(), items: [item({ quantity: 5 })], discountCode: null, cashier: {} });
+      prisma.sale.findUnique.mockResolvedValue({ ...sale(), items: [item({ quantity: 5 })], discountCode: null, cashier: {}, payments: [] });
       const res = await run({ action: 'ADD_ITEM', productId: 5, quantity: 5 });
       expect(tx.saleItem.create).toHaveBeenCalled();
       expect(res.warnings).toEqual([warn]);
@@ -181,7 +189,7 @@ describe('SalesService', () => {
         items: [item({ unitPrice: D('10.00'), quantity: 1 })],
         discountCode: { kind: 'FIXED', value: D('50.00') },
       });
-      await run({ action: 'SET_QUANTITY', productId: 5, quantity: 1 }); // reducing => any recalculating action works
+      await run({ action: 'SET_QUANTITY', productId: 5, quantity: 1 });
       const t = tx.sale.update.mock.calls[0][0].data;
       expect([t.discountAmount, t.total].map((d: Prisma.Decimal) => d.toFixed(2))).toEqual(['10.00', '0.00']);
     });
@@ -210,7 +218,7 @@ describe('SalesService', () => {
       tx.product.findUnique
         .mockResolvedValueOnce(product({ sellingPrice: D('27.50') }))
         .mockResolvedValueOnce(product({ id: 6, name: 'Old Soda', archived: true }));
-      prisma.sale.findUnique.mockResolvedValue({ ...sale(), items: [], discountCode: null, cashier: {} });
+      prisma.sale.findUnique.mockResolvedValue({ ...sale(), items: [], discountCode: null, cashier: {}, payments: [] });
       const res = await run({ action: 'RESUME' });
       expect(tx.saleItem.update.mock.calls[0][0].data.unitPrice.toFixed(2)).toBe('27.50');
       expect(tx.saleItem.update.mock.calls[0][0].data.lineTotal.toFixed(2)).toBe('55.00');
@@ -237,11 +245,15 @@ describe('SalesService', () => {
       expect(tx.sale.update.mock.calls[0][0].data.discountType).toBeNull();
     });
 
-    it('cancels an unpaid sale without approval, auditing only if it had items', async () => {
+    it('cancels an unpaid or pending-payment sale without approval, auditing only if it had items', async () => {
       arrange(sale({ status: 'HELD', items: [item()], total: D('56.00') }));
       await run({ action: 'CANCEL' });
       expect(tx.sale.update.mock.calls[0][0].data).toMatchObject({ status: 'VOIDED' });
       expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: AuditAction.SALE_CANCELLED }), tx);
+
+      arrange(sale({ status: 'PENDING_PAYMENT', items: [item()], total: D('56.00') }));
+      await run({ action: 'CANCEL' });
+      expect(tx.payment.updateMany).toHaveBeenCalledWith({ where: { saleId: 1, status: 'PENDING' }, data: { status: 'EXPIRED' } });
 
       audit.log.mockClear();
       arrange(sale());
@@ -257,7 +269,7 @@ describe('SalesService', () => {
 
   describe('read access', () => {
     it('a cashier cannot read another cashier\'s sale, an admin can', async () => {
-      prisma.sale.findUnique.mockResolvedValue({ ...sale({ cashierId: 99 }), items: [], discountCode: null, cashier: {} });
+      prisma.sale.findUnique.mockResolvedValue({ ...sale({ cashierId: 99 }), items: [], discountCode: null, cashier: {}, payments: [] });
       await expect(service.get(1, cashier)).rejects.toThrow(NotFoundException);
       await expect(service.get(1, admin)).resolves.toBeDefined();
     });

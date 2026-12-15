@@ -1,7 +1,10 @@
 'use client';
 
+import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import { ReceiptView } from '@/components/receipt-view';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
@@ -9,8 +12,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { useDebounced } from '@/hooks/use-debounce';
+import { type PayResult, usePaySale, useReceipt, useReopenPendingSale, useSimulatePayment } from '@/hooks/use-payments';
 import { Product, ProductPage, useProductSearch } from '@/hooks/use-products';
-import { Sale, SaleAction, SaleItem, useCreateSale, useCurrentSale, useSaleAction } from '@/hooks/use-sales';
+import { CURRENT_KEY, PaymentMethod, Sale, SaleAction, SaleItem, useCreateSale, useCurrentSale, useSaleAction } from '@/hooks/use-sales';
+import { useCurrentShift } from '@/hooks/use-shifts';
 import { api, errorMessage } from '@/lib/api';
 import { formatPeso } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -25,7 +30,7 @@ function ScanBar({ onAdd, disabled, focusSignal }: { onAdd: (p: Product) => Prom
   const live = useProductSearch(debounced.length >= 2 ? debounced : '');
   const suggestions = term.trim() === debounced && debounced.length >= 2 ? live.data?.items ?? [] : [];
 
-  useEffect(() => { inputRef.current?.focus(); }, [focusSignal]);
+  useEffect(() => { if (!disabled) inputRef.current?.focus(); }, [focusSignal, disabled]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'F2') { e.preventDefault(); inputRef.current?.focus(); } };
     window.addEventListener('keydown', onKey);
@@ -42,11 +47,10 @@ function ScanBar({ onAdd, disabled, focusSignal }: { onAdd: (p: Product) => Prom
   async function submit(e: FormEvent) {
     e.preventDefault();
     const t = term.trim();
-    if (!t || busy) return;
+    if (!t || busy || disabled) return;
     setBusy(true);
     setMsg(null);
     try {
-      // A scanner types the code and presses Enter: look the barcode up directly, do not wait for suggestions.
       const q = /^\d{8,14}$/.test(t) ? `barcode=${encodeURIComponent(t)}` : `search=${encodeURIComponent(t)}`;
       const res = await api<ProductPage>(`/products?${q}&pageSize=8`);
       const exact = res.items.find((p) => p.barcode === t || p.sku?.toLowerCase() === t.toLowerCase());
@@ -75,7 +79,7 @@ function ScanBar({ onAdd, disabled, focusSignal }: { onAdd: (p: Product) => Prom
         aria-label="Scan or search product"
       />
       {msg && <p role="alert" className="text-sm text-orange-700">{msg}</p>}
-      {suggestions.length > 0 && (
+      {suggestions.length > 0 && !disabled && (
         <ul className="absolute z-20 max-h-80 w-full overflow-auto rounded-md border bg-background shadow-md">
           {suggestions.map((p) => (
             <li key={p.id}>
@@ -92,7 +96,7 @@ function ScanBar({ onAdd, disabled, focusSignal }: { onAdd: (p: Product) => Prom
 }
 
 // ───────────── quantity cell (FR-16)
-function QtyCell({ item, onSet }: { item: SaleItem; onSet: (qty: number) => void }) {
+function QtyCell({ item, disabled, onSet }: { item: SaleItem; disabled: boolean; onSet: (qty: number) => void }) {
   const [text, setText] = useState(String(item.quantity));
   useEffect(() => setText(String(item.quantity)), [item.quantity]);
   const commit = () => {
@@ -102,12 +106,13 @@ function QtyCell({ item, onSet }: { item: SaleItem; onSet: (qty: number) => void
   };
   return (
     <div className="flex items-center justify-center gap-1">
-      <Button type="button" variant="outline" className="h-11 w-11 text-lg" disabled={item.quantity <= 1} onClick={() => onSet(item.quantity - 1)} aria-label="Decrease quantity">−</Button>
+      <Button type="button" variant="outline" className="h-11 w-11 text-lg" disabled={disabled || item.quantity <= 1} onClick={() => onSet(item.quantity - 1)} aria-label="Decrease quantity">−</Button>
       <Input
+        disabled={disabled}
         className="h-11 w-16 text-center text-base" inputMode="numeric" value={text} aria-label="Quantity"
         onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), commit())}
       />
-      <Button type="button" variant="outline" className="h-11 w-11 text-lg" onClick={() => onSet(item.quantity + 1)} aria-label="Increase quantity">+</Button>
+      <Button type="button" variant="outline" className="h-11 w-11 text-lg" disabled={disabled} onClick={() => onSet(item.quantity + 1)} aria-label="Increase quantity">+</Button>
     </div>
   );
 }
@@ -156,22 +161,311 @@ function DiscountDialog({ sale, onClose, run }: { sale: Sale; onClose: () => voi
   );
 }
 
+// ───────────── payment dialog (FR-22, FR-23, FR-24)
+function PayDialog({
+  sale,
+  onClose,
+  onCompleted,
+  onCancelSale,
+}: {
+  sale: Sale;
+  onClose: () => void;
+  onCompleted: (result: PayResult) => void;
+  onCancelSale: () => Promise<void>;
+}) {
+  const pay = usePaySale();
+  const reopen = useReopenPendingSale();
+  const simulate = useSimulatePayment();
+
+  const latestPayment = sale.payments?.[0] ?? null;
+  const [method, setMethod] = useState<PaymentMethod>(
+    sale.status === 'PENDING_PAYMENT' && latestPayment ? latestPayment.method : 'CASH',
+  );
+  const [tendered, setTendered] = useState(sale.total);
+  const [liveSale, setLiveSale] = useState<Sale>(sale);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLiveSale(sale);
+  }, [sale]);
+
+  // While a cashless payment request is waiting, poll GET /sales/:id so the providerRef and simulation controls appear right away.
+  useEffect(() => {
+    if (!pay.isPending || method === 'CASH') return;
+    let active = true;
+    const timer = setInterval(async () => {
+      try {
+        const updated = await api<Sale>(`/sales/${sale.id}`);
+        if (active) setLiveSale(updated);
+      } catch {
+        // ignore transient poll errors while waiting
+      }
+    }, 800);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [pay.isPending, method, sale.id]);
+
+  const totalNum = Number(liveSale.total);
+  const tenderedNum = Number(tendered);
+  const validCash = tendered.trim() !== '' && Number.isFinite(tenderedNum) && tenderedNum >= totalNum;
+  const change = validCash ? tenderedNum - totalNum : 0;
+
+  const activePayment = liveSale.payments?.[0] ?? null;
+  const isWaitingSim = pay.isPending && method !== 'CASH' && activePayment?.status === 'PENDING' && activePayment.providerRef?.startsWith('sim_');
+  const isPendingOrFailed = liveSale.status === 'PENDING_PAYMENT' && !pay.isPending;
+
+  async function submitCash(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setStatusMsg(null);
+    if (!validCash) return setError(`Tendered amount must be at least ${formatPeso(liveSale.total)}`);
+    try {
+      const res = await pay.mutateAsync({ saleId: sale.id, input: { method: 'CASH', tendered: Math.round(tenderedNum * 100) / 100 } });
+      onCompleted(res);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  async function startCashless() {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      const res = await pay.mutateAsync({ saleId: sale.id, input: { method: method === 'CARD' ? 'CARD' : 'EWALLET' } });
+      setLiveSale(res.sale);
+      if (res.sale.status === 'COMPLETED') {
+        onCompleted(res);
+      } else if (res.timedOut) {
+        setStatusMsg(res.message ?? 'Payment timed out and is still pending.');
+      } else if (res.payment.status === 'FAILED') {
+        setError(res.payment.failureReason ?? 'Payment failed.');
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  async function handleSimulate(status: 'PAID' | 'FAILED') {
+    if (!activePayment?.providerRef) return;
+    setError(null);
+    try {
+      await simulate.mutateAsync({
+        providerRef: activePayment.providerRef,
+        status,
+        reason: status === 'FAILED' ? 'Simulated decline' : undefined,
+      });
+      if (isPendingOrFailed && status === 'PAID') {
+        const refreshed = await api<Sale>(`/sales/${sale.id}`);
+        setLiveSale(refreshed);
+        if (refreshed.status === 'COMPLETED') {
+          onCompleted({ sale: refreshed, payment: refreshed.payments?.[0] ?? activePayment, timedOut: false });
+        }
+      }
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  async function switchToCash() {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      const updated = await reopen.mutateAsync(sale.id);
+      setLiveSale(updated);
+      setMethod('CASH');
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && !pay.isPending && onClose()}
+      title={`Checkout — ${liveSale.transactionNo}`}
+      description={`Total due: ${formatPeso(liveSale.total)}`}
+    >
+      <div className="space-y-4">
+        <div className="grid grid-cols-3 gap-2">
+          {(['CASH', 'EWALLET', 'CARD'] as PaymentMethod[]).map((m) => (
+            <Button
+              key={m}
+              type="button"
+              variant={method === m ? 'default' : 'outline'}
+              disabled={pay.isPending || (isPendingOrFailed && m === 'CASH')}
+              onClick={() => { setMethod(m); setError(null); setStatusMsg(null); }}
+            >
+              {m === 'CASH' ? 'Cash' : m === 'EWALLET' ? 'E-Wallet' : 'Card'}
+            </Button>
+          ))}
+        </div>
+
+        {error && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-800">{error}</p>}
+        {statusMsg && <p role="status" className="rounded-md bg-orange-50 p-2 text-sm text-orange-900">{statusMsg}</p>}
+
+        {method === 'CASH' ? (
+          <form onSubmit={submitCash} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="cash-tendered">Amount Tendered (PHP)</Label>
+              <Input
+                id="cash-tendered"
+                type="number"
+                step="0.01"
+                min="0"
+                autoFocus
+                value={tendered}
+                onChange={(e) => setTendered(e.target.value)}
+                className="h-12 text-lg"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setTendered(liveSale.total)}>Exact</Button>
+              {[100, 200, 500, 1000].map((v) => (
+                <Button key={v} type="button" size="sm" variant="outline" onClick={() => setTendered(String(v))}>{formatPeso(v)}</Button>
+              ))}
+            </div>
+            <div className="rounded-md border bg-muted/40 p-3 text-sm">
+              <div className="flex justify-between"><span>Total</span><span>{formatPeso(liveSale.total)}</span></div>
+              <div className="flex justify-between font-semibold">
+                <span>Change</span>
+                <span className={validCash ? 'text-green-700' : 'text-destructive'}>
+                  {validCash ? formatPeso(change) : `Short by ${formatPeso(totalNum - (Number.isFinite(tenderedNum) ? tenderedNum : 0))}`}
+                </span>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={onClose} disabled={pay.isPending}>Cancel</Button>
+              <Button type="submit" disabled={pay.isPending || !validCash}>
+                {pay.isPending ? 'Completing…' : 'Confirm Cash Payment'}
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div className="space-y-3">
+            <div className="rounded-md border bg-muted/40 p-3 text-sm space-y-1">
+              <p>
+                Method: <strong>{method === 'EWALLET' ? 'E-Wallet (GCash / Maya)' : 'Card'}</strong>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Waits up to 30 seconds for provider confirmation. Stock is deducted only after confirmation.
+              </p>
+              {activePayment?.providerRef && (
+                <p className="text-xs">Provider Ref: <code className="rounded bg-background px-1 py-0.5">{activePayment.providerRef}</code></p>
+              )}
+              {activePayment?.checkoutUrl && (
+                <p className="truncate text-xs">Checkout URL: <span className="text-muted-foreground">{activePayment.checkoutUrl}</span></p>
+              )}
+            </div>
+
+            {pay.isPending && (
+              <div className="space-y-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                <p className="font-medium">Waiting for customer confirmation…</p>
+                {isWaitingSim && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button type="button" size="sm" onClick={() => void handleSimulate('PAID')} disabled={simulate.isPending}>
+                      Simulate Paid
+                    </Button>
+                    <Button type="button" size="sm" variant="destructive" onClick={() => void handleSimulate('FAILED')} disabled={simulate.isPending}>
+                      Simulate Failed
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {isPendingOrFailed && activePayment?.providerRef?.startsWith('sim_') && activePayment.status === 'PENDING' && (
+              <div className="flex flex-wrap gap-2 rounded-md border bg-muted/30 p-2 text-xs">
+                <span className="self-center text-muted-foreground">Simulation callback:</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => void handleSimulate('PAID')} disabled={simulate.isPending}>
+                  Simulate Paid
+                </Button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap justify-between gap-2">
+              {isPendingOrFailed ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" onClick={switchToCash} disabled={reopen.isPending}>
+                    Switch to Cash
+                  </Button>
+                  <Button type="button" variant="destructive" onClick={onCancelSale}>
+                    Cancel Sale
+                  </Button>
+                </div>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
+                <Button type="button" variant="ghost" onClick={onClose} disabled={pay.isPending}>Close</Button>
+                <Button type="button" onClick={startCashless} disabled={pay.isPending}>
+                  {pay.isPending ? 'Waiting…' : isPendingOrFailed ? 'Retry Payment' : `Pay with ${method === 'EWALLET' ? 'E-Wallet' : 'Card'}`}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+// ───────────── completion + receipt dialog (FR-24)
+function CompletedDialog({ result, onDone }: { result: PayResult; onDone: () => void }) {
+  const receipt = useReceipt(result.sale.id, false, true);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onDone()} title="Payment Complete" description={`Sale ${result.sale.transactionNo} completed.`}>
+      <div className="space-y-4">
+        {result.payment.method === 'CASH' && result.payment.changeGiven !== null && (
+          <div className="no-print rounded-md bg-green-50 p-3 text-center">
+            <p className="text-xs uppercase text-green-800">Change Due</p>
+            <p className="text-2xl font-bold text-green-900">{formatPeso(result.payment.changeGiven)}</p>
+          </div>
+        )}
+
+        {receipt.isLoading && <p className="text-sm text-muted-foreground">Loading receipt…</p>}
+        {receipt.isError && <p className="text-sm text-destructive">{errorMessage(receipt.error)}</p>}
+        {receipt.data && <ReceiptView receipt={receipt.data} />}
+
+        <div className="no-print flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={() => window.print()} disabled={!receipt.data}>
+            Print Receipt
+          </Button>
+          <Button type="button" onClick={onDone}>
+            New Sale
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 const DISCOUNT_LABEL = { SENIOR_CITIZEN: 'Senior Citizen 20%', PWD: 'PWD 20%' } as const;
 
 // ───────────── POS screen
 export default function PosPage() {
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const shiftQuery = useCurrentShift(user?.role === 'CASHIER');
   const current = useCurrentSale();
   const createSale = useCreateSale();
   const saleAction = useSaleAction();
+  const reopenPending = useReopenPendingSale();
+
   const [error, setError] = useState<string | null>(null);
   const [showDiscount, setShowDiscount] = useState(false);
+  const [showPay, setShowPay] = useState(false);
+  const [completed, setCompleted] = useState<PayResult | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
+
   const sale = current.data?.sale ?? null;
+  const shift = shiftQuery.data?.shift ?? null;
+  const noShift = !shiftQuery.isLoading && !shift;
 
   if (user && user.role !== 'CASHIER') return <p className="text-sm">The POS screen is for cashiers.</p>;
 
-  /** Creates the cart lazily on the first action, so empty carts never pile up. */
   async function run(action: SaleAction): Promise<Sale | undefined> {
     setError(null);
     try {
@@ -185,7 +479,8 @@ export default function PosPage() {
     }
   }
 
-  const busy = createSale.isPending || saleAction.isPending;
+  const busy = createSale.isPending || saleAction.isPending || reopenPending.isPending;
+  const isPendingPayment = sale?.status === 'PENDING_PAYMENT';
   const warnByProduct = new Map((sale?.warnings ?? []).map((w) => [w.productId, w]));
   const hasItems = !!sale && sale.items.length > 0;
   const itemCount = sale?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
@@ -197,18 +492,44 @@ export default function PosPage() {
     if (hasItems && window.confirm('Remove all items from this sale?')) await run({ action: 'CLEAR_ITEMS' });
   }
   async function onCancel() {
-    if (sale && window.confirm(`Cancel sale ${sale.transactionNo}? Nothing has been paid, so no stock is affected.`)) await run({ action: 'CANCEL' });
+    if (sale && window.confirm(`Cancel sale ${sale.transactionNo}? Nothing has been paid, so no stock is affected.`)) {
+      await run({ action: 'CANCEL' });
+      setShowPay(false);
+    }
   }
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <div className="space-y-3 lg:col-span-2">
+      <div className="no-print space-y-3 lg:col-span-2">
         <div className="flex items-baseline justify-between">
           <h1 className="text-xl font-semibold">POS Sale</h1>
           <span className="text-sm text-muted-foreground">{sale ? `Sale ${sale.transactionNo}` : 'No sale started'}</span>
         </div>
 
-        <ScanBar disabled={current.isLoading} focusSignal={focusSignal} onAdd={(p) => run({ action: 'ADD_ITEM', productId: p.id, quantity: 1 })} />
+        {noShift && !sale && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-300 bg-orange-50 p-3 text-sm text-orange-900">
+            <span>You need an open shift before starting a sale.</span>
+            <Button asChild size="sm">
+              <Link href="/pos/shift">Open Shift</Link>
+            </Button>
+          </div>
+        )}
+
+        {isPendingPayment && sale && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900">
+            <span>Sale {sale.transactionNo} is waiting for payment confirmation.</span>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => setShowPay(true)}>Open Payment</Button>
+              <Button size="sm" variant="outline" onClick={() => void reopenPending.mutateAsync(sale.id)}>Switch to Cash</Button>
+            </div>
+          </div>
+        )}
+
+        <ScanBar
+          disabled={current.isLoading || noShift || isPendingPayment}
+          focusSignal={focusSignal}
+          onAdd={(p) => run({ action: 'ADD_ITEM', productId: p.id, quantity: 1 })}
+        />
 
         {error && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-800">{error}</p>}
         {sale?.warnings && sale.warnings.length > 0 && (
@@ -229,9 +550,9 @@ export default function PosPage() {
                   <TR key={i.id} className={cn(warnByProduct.has(i.productId) && 'bg-orange-50')}>
                     <TD><div className="font-medium">{i.productName}</div><div className="text-xs text-muted-foreground">{i.barcode}</div></TD>
                     <TD className="text-right">{formatPeso(i.unitPrice)}</TD>
-                    <TD><QtyCell item={i} onSet={(q) => void run({ action: 'SET_QUANTITY', productId: i.productId, quantity: q })} /></TD>
+                    <TD><QtyCell item={i} disabled={isPendingPayment} onSet={(q) => void run({ action: 'SET_QUANTITY', productId: i.productId, quantity: q })} /></TD>
                     <TD className="text-right font-medium">{formatPeso(i.lineTotal)}</TD>
-                    <TD className="text-right"><Button type="button" variant="ghost" className="h-11" onClick={() => void run({ action: 'REMOVE_ITEM', productId: i.productId })} aria-label={`Remove ${i.productName}`}>✕</Button></TD>
+                    <TD className="text-right"><Button type="button" variant="ghost" className="h-11" disabled={isPendingPayment} onClick={() => void run({ action: 'REMOVE_ITEM', productId: i.productId })} aria-label={`Remove ${i.productName}`}>✕</Button></TD>
                   </TR>
                 ))}
                 {!hasItems && <TR><TD colSpan={5} className="py-10 text-center text-muted-foreground">Scan or search a product to start the sale.</TD></TR>}
@@ -241,7 +562,7 @@ export default function PosPage() {
         </Card>
       </div>
 
-      <aside className="space-y-3">
+      <aside className="no-print space-y-3">
         <Card>
           <CardContent className="space-y-2 p-4 text-sm">
             <div className="flex justify-between"><span>Items</span><span>{itemCount}</span></div>
@@ -265,16 +586,37 @@ export default function PosPage() {
         </Card>
 
         <div className="grid grid-cols-2 gap-2">
-          <Button size="lg" variant="outline" disabled={busy || !sale} onClick={() => setShowDiscount(true)}>Discount</Button>
-          <Button size="lg" variant="outline" disabled={busy || !hasItems} onClick={onHold}>Hold</Button>
-          <Button size="lg" variant="outline" disabled={busy || !hasItems} onClick={onClear}>Clear items</Button>
+          <Button size="lg" variant="outline" disabled={busy || !sale || isPendingPayment} onClick={() => setShowDiscount(true)}>Discount</Button>
+          <Button size="lg" variant="outline" disabled={busy || !hasItems || isPendingPayment} onClick={onHold}>Hold</Button>
+          <Button size="lg" variant="outline" disabled={busy || !hasItems || isPendingPayment} onClick={onClear}>Clear items</Button>
           <Button size="lg" variant="destructive" disabled={busy || !sale} onClick={onCancel}>Cancel sale</Button>
         </div>
-        <Button size="lg" className="h-16 w-full text-lg" disabled title="Payment is added in Milestone 6">Pay</Button>
-        <p className="text-xs text-muted-foreground">Payment, receipts and shifts arrive in Milestone 6. Until then, sales stay open or on hold.</p>
+        <Button size="lg" className="h-16 w-full text-lg" disabled={busy || !hasItems} onClick={() => setShowPay(true)}>
+          {isPendingPayment ? 'Resume Payment' : 'Pay'}
+        </Button>
       </aside>
 
       {showDiscount && sale && <DiscountDialog sale={sale} run={run} onClose={() => setShowDiscount(false)} />}
+      {showPay && sale && (
+        <PayDialog
+          sale={sale}
+          onClose={() => { setShowPay(false); setFocusSignal((n) => n + 1); }}
+          onCompleted={(res) => {
+            qc.setQueryData(CURRENT_KEY, { sale: null });
+            void qc.invalidateQueries({ queryKey: ['sales'] });
+            void qc.invalidateQueries({ queryKey: ['shift'] });
+            setShowPay(false);
+            setCompleted(res);
+          }}
+          onCancelSale={onCancel}
+        />
+      )}
+      {completed && (
+        <CompletedDialog
+          result={completed}
+          onDone={() => { setCompleted(null); setFocusSignal((n) => n + 1); }}
+        />
+      )}
     </div>
   );
 }

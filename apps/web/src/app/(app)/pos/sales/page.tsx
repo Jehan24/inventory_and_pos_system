@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { SaleStatusBadge } from '@/components/sale-status-badge';
@@ -51,6 +52,14 @@ function RequestDialog({ sale, onClose, onDone }: { sale: Sale; onClose: () => v
 }
 
 const REQ_TONE = { PENDING: 'orange', APPROVED: 'green', REJECTED: 'red' } as const;
+const STATUS_LABELS: Record<SaleStatus, string> = {
+  OPEN: 'Open',
+  HELD: 'Held',
+  PENDING_PAYMENT: 'Pending Payment',
+  COMPLETED: 'Completed',
+  VOIDED: 'Voided',
+  REFUNDED: 'Refunded',
+};
 
 export default function MySalesPage() {
   const { user } = useAuth();
@@ -63,7 +72,7 @@ export default function MySalesPage() {
 
   if (user && user.role !== 'CASHIER') return <p className="text-sm">This page is for cashiers.</p>;
   const latestBySale = new Map<number, NonNullable<typeof requests.data>['items'][number]>();
-  [...(requests.data?.items ?? [])].reverse().forEach((r) => latestBySale.set(r.saleId, r)); // newest wins
+  [...(requests.data?.items ?? [])].reverse().forEach((r) => latestBySale.set(r.saleId, r));
   const totalPages = sales.data ? Math.max(1, Math.ceil(sales.data.total / sales.data.pageSize)) : 1;
 
   return (
@@ -72,7 +81,9 @@ export default function MySalesPage() {
         <h1 className="text-xl font-semibold">My Sales</h1>
         <Select className="max-w-[12rem]" value={status} onChange={(e) => { setStatus(e.target.value as SaleStatus | ''); setPage(1); }} aria-label="Filter by status">
           <option value="">All statuses</option>
-          {(['OPEN', 'HELD', 'COMPLETED', 'VOIDED', 'REFUNDED'] as SaleStatus[]).map((s) => <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>)}
+          {(['OPEN', 'HELD', 'PENDING_PAYMENT', 'COMPLETED', 'VOIDED', 'REFUNDED'] as SaleStatus[]).map((s) => (
+            <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+          ))}
         </Select>
       </div>
       {notice && <p role="status" className="rounded-md bg-green-50 p-2 text-sm text-green-800">{notice}</p>}
@@ -82,19 +93,26 @@ export default function MySalesPage() {
           {sales.isError && <p className="p-4 text-sm text-destructive">{errorMessage(sales.error)}</p>}
           {sales.data && (
             <Table>
-              <THead><TR><TH>Sale</TH><TH>Date</TH><TH>Items</TH><TH className="text-right">Total</TH><TH>Status</TH><TH>Void / refund</TH><TH /></TR></THead>
+              <THead><TR><TH>Sale</TH><TH>Date</TH><TH>Items</TH><TH className="text-right">Total</TH><TH>Payment</TH><TH>Status</TH><TH>Void / refund</TH><TH /></TR></THead>
               <TBody>
                 {sales.data.items.map((s) => {
                   const req = latestBySale.get(s.id);
+                  const paid = s.payments?.find((p) => p.status === 'PAID') ?? s.payments?.[0];
                   return (
                     <TR key={s.id}>
                       <TD className="font-medium">{s.transactionNo}</TD>
                       <TD className="whitespace-nowrap">{new Date(s.createdAt).toLocaleString()}</TD>
                       <TD>{s.items.reduce((n, i) => n + i.quantity, 0)}</TD>
                       <TD className="text-right">{formatPeso(s.total)}</TD>
+                      <TD className="text-xs">{paid ? `${paid.method} (${paid.status.toLowerCase()})` : '—'}</TD>
                       <TD><SaleStatusBadge status={s.status} /></TD>
                       <TD>{req ? <Badge tone={REQ_TONE[req.status]}>{req.type === 'VOID' ? 'Void' : 'Refund'} {req.status.toLowerCase()}</Badge> : ''}</TD>
-                      <TD className="text-right">
+                      <TD className="space-x-2 whitespace-nowrap text-right">
+                        {s.status === 'COMPLETED' && (
+                          <Button size="sm" variant="outline" asChild>
+                            <Link href={`/pos/receipts/${s.id}?reprint=true`}>Receipt</Link>
+                          </Button>
+                        )}
                         {s.status === 'COMPLETED' && req?.status !== 'PENDING' && (
                           <Button size="sm" variant="outline" onClick={() => { setNotice(null); setTarget(s); }}>Request void / refund</Button>
                         )}
@@ -102,7 +120,7 @@ export default function MySalesPage() {
                     </TR>
                   );
                 })}
-                {sales.data.items.length === 0 && <TR><TD colSpan={7} className="text-muted-foreground">No sales yet.</TD></TR>}
+                {sales.data.items.length === 0 && <TR><TD colSpan={8} className="text-muted-foreground">No sales yet.</TD></TR>}
               </TBody>
             </Table>
           )}

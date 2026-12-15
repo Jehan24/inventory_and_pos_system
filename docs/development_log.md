@@ -2,6 +2,28 @@
 
 Newest first. One entry per session/milestone.
 
+## 2026-12-14 — Session 3 — Milestone 6 (Payments, receipts, shifts, FR-22..25)
+**Done**
+- `ShiftsModule`: `GET /shifts/current`, `POST /shifts/open {openingCash}`, `POST /shifts/close {countedCash}` (`FR-25`). One `OPEN` shift per cashier (user-row lock). Computes live `expectedCash = openingCash + cash PAID payments on shift sales − cash PAID payments on shift sales whose status became VOIDED/REFUNDED`, and `difference = countedCash − expectedCash`. Refuses closing while `OPEN`, `HELD`, or `PENDING_PAYMENT` sales exist.
+- `SalesService` updated: `create` and `resume` require an open shift (`409 NO_OPEN_SHIFT`) and link `sale.shiftId`; `current` includes `PENDING_PAYMENT` so page reload mid-checkout recovers the pending sale; `cancel` handles unpaid `PENDING_PAYMENT` sales (expires `PENDING` payments); `saleInclude` includes `payments`.
+- `PaymentsModule`:
+  - `POST /sales/{id}/payments` (`FR-22`, `FR-23`, `FR-10`, `FR-13`): Cash validates `tendered >= total`, computes `changeGiven`, and completes atomically; E-wallet/card uses `PaymentGateway` (`SimulatedPaymentGateway` default, `PaymongoPaymentGateway` when `PAYMENT_MODE=live`), marks sale `PENDING_PAYMENT`, waits up to `PAYMENT_TIMEOUT_MS` (30s) with instant signal wakeup + polling, and deducts stock only once confirmed.
+  - Shared atomic `completeSaleTx`: locks sale, deducts stock via `StockService.decrease` in ascending `productId` order (`SALE`), marks payment `PAID`, marks sale `COMPLETED`, audits `SALE_COMPLETED`. Fires `SmsService.notifyLowStock` after commit (`FR-13`, `NFR-08`).
+  - `POST /sales/{id}/payments/reopen`: supersedes `PENDING` payment and returns sale to `OPEN` for switching to cash.
+  - `POST /webhooks/payment` (`@Public()`, `rawBody: true`, HMAC-SHA256 signature verification via `Paymongo-Signature` or `X-Webhook-Signature`, idempotent).
+  - `POST /dev/payments/{ref}/simulate` (disabled when `PAYMENT_MODE=live`).
+- `ReceiptsModule` (`FR-24`): `GET /sales/{id}/receipt?reprint=true|false` returns store name, Manila date/time, items (no cost price), totals, payment summary, `REPRINT` marker, and audits `RECEIPT_REPRINT` when `reprint=true`.
+- Frontend:
+  - Open/Close Shift screen (`/pos/shift`), Receipt Reprint list (`/pos/receipts`), Printable Receipt page (`/pos/receipts/[id]`), reusable `ReceiptView`, thermal 58/80mm `@media print` stylesheet (`globals.css` + `no-print` shell).
+  - POS Sale (`/pos`): shift guard banner, enabled Pay button, Cash/E-Wallet/Card Pay dialog (quick cash presets, live change, 30s waiting view with simulation callbacks, timeout retry/switch-to-cash/cancel, inline receipt + print + New Sale).
+  - My Sales (`/pos/sales`) updated with `PENDING_PAYMENT` filter, payment column, and Receipt link; Dashboard updated with Cashier Shift card; Sidebar nav updated.
+- Unit tests: `shifts.service.spec.ts`, `payments.service.spec.ts`, `payment-gateway.spec.ts`, `receipts.service.spec.ts`, and updated `sales.service.spec.ts`.
+- Docs refreshed (`system_overview.md`, `feature_tracking.md`, `api_design.md`, `milestone_plan.md`).
+
+**Not verified:** not compiled/run locally yet (authoring environment did not run `npm install`/`npm test`/`npm run build` against the target folder). Run `npm test` and `npm run build` locally before committing.
+
+**Next:** Milestone 7 (reports, CSV/PDF export, audit log viewer, settings, discount code management).
+
 ## 2026-12-11 — Session 2 (cont.) — Milestone 5 (POS sales, FR-15..21)
 **Done**
 - `SalesModule`: `POST /sales` (cart + `SL-YYYY-000001`; returns the cashier's existing OPEN cart), `GET /sales/current`, `GET /sales`, `GET /sales/{id}`, `PATCH /sales/{id}` with one action per call: ADD_ITEM, SET_QUANTITY, REMOVE_ITEM, CLEAR_ITEMS, APPLY_ID_DISCOUNT (Senior/PWD 20% + ID number), APPLY_CODE, REMOVE_DISCOUNT, HOLD, RESUME, CANCEL.
@@ -14,9 +36,7 @@ Newest first. One entry per session/milestone.
 - Tests: totals, sales service, void requests, schemas.
 - `system_overview.md` refreshed (progress table, BRL-25..31, known issues 23-29, M6 plan).
 
-**Not verified:** not compiled/run in the authoring environment (no network).
-
-**Note for testing:** paid sales do not exist until Milestone 6, so approving a void/refund end-to-end can only be tried after M6. Until then it is covered by unit tests.
+**Verified & committed by owner.**
 
 **Next:** Milestone 6 (payments, receipts, shifts).
 

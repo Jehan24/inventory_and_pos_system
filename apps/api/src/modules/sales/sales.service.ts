@@ -1,5 +1,5 @@
-import { ConflictException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { DiscountKind, DiscountType, Prisma, Role, SaleStatus } from '@prisma/client';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DiscountKind, DiscountType, PaymentStatus, Prisma, Role, SaleStatus, ShiftStatus } from '@prisma/client';
 import { SequenceService } from '../../common/sequence.service';
 import type { AuthUser } from '../../common/types/auth-user';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -13,6 +13,22 @@ export const saleInclude = {
   items: { orderBy: { id: 'asc' } },
   discountCode: { select: { id: true, code: true, description: true, kind: true, value: true } },
   cashier: { select: { id: true, fullName: true } },
+  payments: {
+    orderBy: { id: 'desc' },
+    select: {
+      id: true,
+      method: true,
+      amount: true,
+      tendered: true,
+      changeGiven: true,
+      status: true,
+      providerRef: true,
+      checkoutUrl: true,
+      failureReason: true,
+      confirmedAt: true,
+      createdAt: true,
+    },
+  },
 } satisfies Prisma.SaleInclude;
 
 type Tx = Prisma.TransactionClient;
@@ -38,9 +54,13 @@ export class SalesService {
     return this.view(id);
   }
 
-  /** The cashier's current OPEN cart, or { sale: null }. */
+  /** The cashier's current OPEN (or PENDING_PAYMENT) cart, or { sale: null }. */
   async current(actor: AuthUser) {
-    const open = await this.prisma.sale.findFirst({ where: { cashierId: actor.id, status: SaleStatus.OPEN }, select: { id: true } });
+    const open = await this.prisma.sale.findFirst({
+      where: { cashierId: actor.id, status: { in: [SaleStatus.OPEN, SaleStatus.PENDING_PAYMENT] } },
+      orderBy: { id: 'desc' },
+      select: { id: true },
+    });
     return { sale: open ? await this.view(open.id) : null };
   }
 
@@ -72,17 +92,41 @@ export class SalesService {
     return { ...sale, warnings, notices };
   }
 
-  // ───────────── create (FR-15, FR-19)
-  /** Starts a cart. If the cashier already has an OPEN cart, that one is returned (no empty carts pile up). */
+  // ───────────── create (FR-15, FR-19, FR-25)
+  /** Starts a cart within the cashier's open shift. Returns the existing OPEN cart if one exists. */
   async create(actor: AuthUser) {
     const id = await this.prisma.$transaction(async (tx) => {
       await this.lockUser(tx, actor.id);
-      const existing = await tx.sale.findFirst({ where: { cashierId: actor.id, status: SaleStatus.OPEN }, select: { id: true } });
-      if (existing) return existing.id;
+      const shift = await tx.shift.findFirst({
+        where: { cashierId: actor.id, status: ShiftStatus.OPEN },
+        select: { id: true },
+      });
+      if (!shift) {
+        throw new ConflictException({ code: 'NO_OPEN_SHIFT', message: 'Open a shift before starting a sale' });
+      }
+      const existing = await tx.sale.findFirst({
+        where: { cashierId: actor.id, status: { in: [SaleStatus.OPEN, SaleStatus.PENDING_PAYMENT] } },
+        select: { id: true, status: true, transactionNo: true },
+      });
+      if (existing) {
+        if (existing.status === SaleStatus.PENDING_PAYMENT) {
+          throw new ConflictException({
+            code: 'OPEN_SALE_EXISTS',
+            message: `Finish or cancel pending payment for sale ${existing.transactionNo} first`,
+          });
+        }
+        return existing.id;
+      }
       const settings = await tx.setting.findUnique({ where: { id: 1 } });
       const transactionNo = await this.sequences.nextNumber(tx, 'SL'); // SL-YYYY-000001 (FR-19)
       const sale = await tx.sale.create({
-        data: { transactionNo, cashierId: actor.id, status: SaleStatus.OPEN, vatRate: settings?.vatRate ?? new Prisma.Decimal(12) },
+        data: {
+          transactionNo,
+          cashierId: actor.id,
+          shiftId: shift.id,
+          status: SaleStatus.OPEN,
+          vatRate: settings?.vatRate ?? new Prisma.Decimal(12),
+        },
       });
       return sale.id;
     });
@@ -214,7 +258,12 @@ export class SalesService {
   private async resume(tx: Tx, sale: SaleWithItems, actor: AuthUser, notices: string[]): Promise<void> {
     if (sale.status !== SaleStatus.HELD) throw new ConflictException({ code: 'SALE_NOT_HELD', message: 'Only a sale on hold can be resumed' });
     await this.lockUser(tx, actor.id);
-    const other = await tx.sale.findFirst({ where: { cashierId: actor.id, status: SaleStatus.OPEN }, select: { transactionNo: true } });
+    const shift = await tx.shift.findFirst({ where: { cashierId: actor.id, status: ShiftStatus.OPEN }, select: { id: true } });
+    if (!shift) throw new ConflictException({ code: 'NO_OPEN_SHIFT', message: 'Open a shift before resuming a sale' });
+    const other = await tx.sale.findFirst({
+      where: { cashierId: actor.id, status: { in: [SaleStatus.OPEN, SaleStatus.PENDING_PAYMENT] } },
+      select: { transactionNo: true },
+    });
     if (other) {
       throw new ConflictException({
         code: 'OPEN_SALE_EXISTS',
@@ -241,7 +290,7 @@ export class SalesService {
       }
     }
     const settings = await tx.setting.findUnique({ where: { id: 1 } });
-    const data: Prisma.SaleUpdateInput = { status: SaleStatus.OPEN, heldAt: null };
+    const data: Prisma.SaleUpdateInput = { status: SaleStatus.OPEN, heldAt: null, shift: { connect: { id: shift.id } } };
     if (settings && !settings.vatRate.equals(sale.vatRate)) data.vatRate = settings.vatRate;
 
     if (sale.discountType === DiscountType.CODE) {
@@ -257,10 +306,16 @@ export class SalesService {
 
   /** Cancelling an UNPAID sale needs no approval and has no stock effect (nothing was deducted). */
   private async cancel(tx: Tx, sale: SaleWithItems, actor: AuthUser, ip?: string): Promise<void> {
-    if (sale.status !== SaleStatus.OPEN && sale.status !== SaleStatus.HELD) {
+    if (sale.status !== SaleStatus.OPEN && sale.status !== SaleStatus.HELD && sale.status !== SaleStatus.PENDING_PAYMENT) {
       throw new ConflictException({
         code: 'SALE_NOT_CANCELLABLE',
         message: sale.status === SaleStatus.COMPLETED ? 'A paid sale can only be voided with the owner\'s approval' : `This sale is already ${sale.status.toLowerCase().replace('_', ' ')}`,
+      });
+    }
+    if (sale.status === SaleStatus.PENDING_PAYMENT) {
+      await tx.payment.updateMany({
+        where: { saleId: sale.id, status: PaymentStatus.PENDING },
+        data: { status: PaymentStatus.EXPIRED },
       });
     }
     await tx.sale.update({ where: { id: sale.id }, data: { status: SaleStatus.VOIDED, voidedAt: new Date(), heldAt: null } });

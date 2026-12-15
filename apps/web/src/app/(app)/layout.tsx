@@ -29,7 +29,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="border-b bg-muted/30 p-4 md:w-56 md:border-b-0 md:border-r">
+      <aside className="no-print border-b bg-muted/30 p-4 md:w-56 md:border-b-0 md:border-r">
         <p className="mb-4 font-semibold">Inventory &amp; POS</p>
         <nav className="flex gap-1 overflow-x-auto md:flex-col">
           {items.map((n) => (
@@ -44,7 +44,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       <div className="flex-1">
-        <header className="flex items-center justify-between border-b px-6 py-3">
+        <header className="no-print flex items-center justify-between border-b px-6 py-3">
           <div className="text-sm">
             <span className="font-medium">{user.fullName}</span>
             <span className="ml-2 text-muted-foreground">{ROLE_LABEL[user.role]}</span>
@@ -54,7 +54,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Button variant="outline" size="sm" onClick={() => logout()}>Log out</Button>
           </div>
         </header>
-        <main className="p-6">{children}</main>
+        <main className="p-6 print:p-0">{children}</main>
       </div>
     </div>
   );
