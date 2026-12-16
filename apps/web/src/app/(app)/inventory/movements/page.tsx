@@ -46,8 +46,9 @@ export default function MovementsPage() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
   const isAdmin = user?.role === 'ADMIN';
+  const isInventory = user?.role === 'INVENTORY_STAFF';
 
-  if (isAdmin) {
+  if (isAdmin || isInventory) {
     return (
       <FintechCanvas>
         <div className="flex flex-wrap items-center justify-between gap-3">

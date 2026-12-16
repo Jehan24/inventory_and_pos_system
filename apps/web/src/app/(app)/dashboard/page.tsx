@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth-provider';
 import { AdminDashboard } from '@/components/admin/admin-dashboard';
+import { InventoryDashboard } from '@/components/inventory/inventory-dashboard';
 import { CashierDashboard } from '@/components/pos/cashier-dashboard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,6 +22,7 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
   const isCashier = user?.role === 'CASHIER';
+  const isInventory = user?.role === 'INVENTORY_STAFF';
 
   const { data } = useQuery({ queryKey: ['health'], queryFn: () => api<Health>('/health') });
   const levels = useStockLevels({ page: 1, pageSize: 1 });
@@ -54,6 +56,16 @@ export default function DashboardPage() {
         stockSummary={levels.data?.summary}
         daily={daily.data}
         pendingApprovalsTotal={pendingApprovals.data?.total}
+      />
+    );
+  }
+
+  if (isInventory) {
+    return (
+      <InventoryDashboard
+        fullName={user.fullName}
+        health={data}
+        stockSummary={levels.data?.summary}
       />
     );
   }

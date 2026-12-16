@@ -487,6 +487,36 @@ export const PosIcon = {
       <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
     </svg>
   ),
+  Truck: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M1 4h14v11H1zM15 8h4l4 4v3h-8V8z" />
+      <circle cx="5.5" cy="17.5" r="2" />
+      <circle cx="18.5" cy="17.5" r="2" />
+    </svg>
+  ),
+  User: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <circle cx="12" cy="8" r="3.5" />
+      <path strokeLinecap="round" d="M5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5" />
+    </svg>
+  ),
+  Lock: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path strokeLinecap="round" d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  ),
+  Eye: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </svg>
+  ),
+  EyeOff: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M10.6 10.6a2.5 2.5 0 0 0 3.5 3.5M9.9 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.3M6.6 6.6A16.5 16.5 0 0 0 2 12s3.5 7 10 7c1.6 0 3-.4 4.2-1" />
+    </svg>
+  ),
 };
 
 export const FintechIcon = PosIcon;

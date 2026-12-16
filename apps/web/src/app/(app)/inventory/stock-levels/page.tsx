@@ -54,6 +54,7 @@ export default function StockLevelsPage() {
   const s = data?.summary;
   const isCashier = user?.role === 'CASHIER';
   const isAdmin = user?.role === 'ADMIN';
+  const isInventory = user?.role === 'INVENTORY_STAFF';
 
   if (isCashier) {
     const summaryTiles: {
@@ -278,7 +279,7 @@ export default function StockLevelsPage() {
     );
   }
 
-  if (isAdmin) {
+  if (isAdmin || isInventory) {
     const adminChip = (value: StockStatus | '', label: string, count: number | undefined, accent: string, valueTone: string) => (
       <button
         type="button"

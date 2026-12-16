@@ -25,6 +25,17 @@ const ADMIN_DARK_ROUTES = new Set([
   '/admin/settings',
 ]);
 
+const INVENTORY_DARK_ROUTES = new Set([
+  '/dashboard',
+  '/inventory/products',
+  '/inventory/categories-suppliers',
+  '/inventory/stock-in',
+  '/inventory/adjustments',
+  '/inventory/stock-levels',
+  '/inventory/movements',
+  '/reports',
+]);
+
 function isCashierDarkRoute(pathname: string): boolean {
   return (
     pathname === '/dashboard' ||
@@ -145,6 +156,21 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         items={items}
         activeHref={activeHref}
         useDarkCanvas={ADMIN_DARK_ROUTES.has(pathname)}
+        logout={logout}
+      >
+        {children}
+      </FintechShell>
+    );
+  }
+
+  if (user.role === 'INVENTORY_STAFF') {
+    return (
+      <FintechShell
+        user={user}
+        subtitle="Inventory Portal"
+        items={items}
+        activeHref={activeHref}
+        useDarkCanvas={INVENTORY_DARK_ROUTES.has(pathname)}
         logout={logout}
       >
         {children}

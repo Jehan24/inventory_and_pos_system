@@ -248,8 +248,9 @@ export default function ProductsPage() {
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   const isAdmin = user?.role === 'ADMIN';
+  const isInventory = user?.role === 'INVENTORY_STAFF';
 
-  if (isAdmin) {
+  if (isAdmin || isInventory) {
     return (
       <FintechCanvas>
         <div className="flex flex-wrap items-center justify-between gap-3">

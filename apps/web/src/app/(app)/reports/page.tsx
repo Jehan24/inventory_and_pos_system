@@ -91,7 +91,7 @@ export default function ReportsPage() {
     }
   }
 
-  if (isAdmin) {
+  if (isAdmin || isInventory) {
     const tabs: { id: Tab; label: string }[] = [
       { id: 'daily', label: 'Daily Sales' },
       { id: 'inventory', label: 'Inventory Report' },
@@ -110,7 +110,9 @@ export default function ReportsPage() {
               </FintechBadge>
             </div>
             <p className="mt-1 text-sm text-[#94A3B8]">
-              Financial performance, stock valuation, product velocity, and authenticated CSV/PDF exports.
+              {isAdmin
+                ? 'Financial performance, stock valuation, product velocity, and authenticated CSV/PDF exports.'
+                : 'Stock totals, low-stock items, movement summaries, inventory valuation, and CSV/PDF exports.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -125,27 +127,29 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        {/* Segmented Tab Bar */}
-        <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-[#273442] bg-[#151D27] p-1.5">
-          {tabs.map((t) => {
-            const active = activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={cn(
-                  'rounded-xl px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]',
-                  active
-                    ? 'bg-[#38BDF8] font-semibold text-[#0B0F14]'
-                    : 'text-[#94A3B8] hover:bg-[#1B2633] hover:text-[#F1F5F9]',
-                )}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* Segmented Tab Bar (Admin only; Inventory Staff sees Inventory Report exclusively) */}
+        {isAdmin && (
+          <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-[#273442] bg-[#151D27] p-1.5">
+            {tabs.map((t) => {
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    'rounded-xl px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]',
+                    active
+                      ? 'bg-[#38BDF8] font-semibold text-[#0B0F14]'
+                      : 'text-[#94A3B8] hover:bg-[#1B2633] hover:text-[#F1F5F9]',
+                  )}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {exportErr && (
           <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-4 py-3 text-sm text-[#FCA5A5]">
@@ -154,7 +158,7 @@ export default function ReportsPage() {
         )}
 
         {/* ────────── Daily Sales (FR-26) ────────── */}
-        {activeTab === 'daily' && (
+        {activeTab === 'daily' && isAdmin && (
           <div className="space-y-4">
             <BentoCard className="p-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
@@ -451,7 +455,7 @@ export default function ReportsPage() {
         )}
 
         {/* ────────── Top & Slow Products (FR-28) ────────── */}
-        {activeTab === 'top' && (
+        {activeTab === 'top' && isAdmin && (
           <div className="space-y-4">
             <BentoCard className="p-4">
               <div className="flex flex-wrap items-end gap-3">
