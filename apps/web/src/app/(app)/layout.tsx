@@ -4,9 +4,19 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import { fintechBtnClass } from '@/components/pos/bento';
 import { Button } from '@/components/ui/button';
 import { NAV, ROLE_LABEL } from '@/lib/roles';
 import { cn } from '@/lib/utils';
+
+function isCashierDarkRoute(pathname: string): boolean {
+  return (
+    pathname === '/dashboard' ||
+    pathname === '/pos' ||
+    pathname.startsWith('/pos/') ||
+    pathname === '/inventory/stock-levels'
+  );
+}
 
 /** Protected shell: redirects to /login (or /change-password) and shows role-based menu (FR-01). */
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -27,6 +37,60 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const activeHref = items
     .filter((n) => pathname === n.href || pathname.startsWith(n.href + '/'))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+
+  if (user.role === 'CASHIER') {
+    const useDarkCanvas = isCashierDarkRoute(pathname);
+    return (
+      <div className={cn('flex min-h-screen flex-col md:flex-row', useDarkCanvas && 'bg-[#0B0F14] print:bg-white')}>
+        <aside className="no-print border-b border-[#273442] bg-[#10161D] p-4 text-[#F1F5F9] md:w-60 md:border-b-0 md:border-r">
+          <div className="mb-5 flex items-center justify-between px-2 md:block">
+            <p className="font-semibold tracking-tight text-[#F1F5F9]">Inventory &amp; POS</p>
+            <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-[#38BDF8]">Cashier Terminal</p>
+          </div>
+          <nav className="flex gap-1.5 overflow-x-auto md:flex-col">
+            {items.map((n) => {
+              const active = n.href === activeHref;
+              return (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  className={cn(
+                    'flex items-center justify-between whitespace-nowrap rounded-xl border px-3 py-2.5 text-sm transition-colors',
+                    active
+                      ? 'border-[#273442] bg-[#1B2633] font-medium text-[#38BDF8]'
+                      : 'border-transparent text-[#94A3B8] hover:bg-[#1B2633]/65 hover:text-[#F1F5F9]',
+                  )}
+                >
+                  <span>{n.label}</span>
+                  {active && <span className="hidden h-1.5 w-1.5 rounded-full bg-[#38BDF8] md:inline-block" aria-hidden="true" />}
+                </Link>
+              );
+            })}
+          </nav>
+        </aside>
+        <div className={cn('flex flex-1 flex-col', useDarkCanvas && 'bg-[#0B0F14] print:bg-white')}>
+          <header className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-[#273442] bg-[#10161D] px-6 py-3 text-[#F1F5F9]">
+            <div className="flex items-center gap-2.5 text-sm">
+              <span className="font-medium text-[#F1F5F9]">{user.fullName}</span>
+              <span className="rounded-full border border-[#273442] bg-[#1B2633] px-2.5 py-0.5 text-xs font-medium text-[#38BDF8]">
+                {ROLE_LABEL[user.role]}
+              </span>
+            </div>
+            <div className="flex gap-2">
+              <Link href="/change-password" className={fintechBtnClass('secondary', 'sm')}>
+                Change password
+              </Link>
+              <button type="button" onClick={() => logout()} className={fintechBtnClass('secondary', 'sm')}>
+                Log out
+              </button>
+            </div>
+          </header>
+          <main className="flex-1 p-6 print:p-0">{children}</main>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="no-print border-b bg-muted/30 p-4 md:w-56 md:border-b-0 md:border-r">

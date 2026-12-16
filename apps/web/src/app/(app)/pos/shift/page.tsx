@@ -3,9 +3,18 @@
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import {
+  BentoCard,
+  BentoHeader,
+  BentoMetric,
+  CashierCanvas,
+  FintechBadge,
+  FintechButton,
+  FintechInput,
+  LedgerRow,
+  PosIcon,
+  fintechBtnClass,
+} from '@/components/pos/bento';
 import { Label } from '@/components/ui/label';
 import { type Shift, useCloseShift, useCurrentShift, useOpenShift } from '@/hooks/use-shifts';
 import { errorMessage } from '@/lib/api';
@@ -60,51 +69,101 @@ export default function ShiftPage() {
   const previewDiff = countedNum !== null && Number.isFinite(countedNum) ? countedNum - expectedNum : null;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Cashier Shift</h1>
+    <CashierCanvas>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#F1F5F9]">Cashier Shift</h1>
+            <FintechBadge tone={shift ? 'success' : 'neutral'}>{shift ? 'Open' : 'Closed'}</FintechBadge>
+          </div>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            Open your register float, monitor drawer balances, and reconcile cash at shift close.
+          </p>
+        </div>
         {shift && (
-          <Button asChild size="sm">
-            <Link href="/pos">Go to POS Sale</Link>
-          </Button>
+          <Link href="/pos" className={fintechBtnClass('primary', 'sm', 'gap-2')}>
+            <span>Go to POS Sale</span>
+            <PosIcon.ArrowRight />
+          </Link>
         )}
       </div>
 
-      {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {error && (
+        <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-4 py-3 text-sm text-[#FCA5A5]">
+          {error}
+        </p>
+      )}
 
-      {current.isLoading && <p className="text-sm text-muted-foreground">Loading shift…</p>}
+      {current.isLoading && (
+        <BentoCard className="p-6 text-sm text-[#94A3B8]">Loading shift…</BentoCard>
+      )}
 
       {closedSummary && (
-        <Card className="border-green-300 bg-green-50/50">
-          <CardHeader><CardTitle>Shift Closed</CardTitle></CardHeader>
-          <CardContent className="space-y-1 text-sm">
-            <div className="flex justify-between"><span>Opening Cash</span><span>{formatPeso(closedSummary.openingCash)}</span></div>
-            <div className="flex justify-between"><span>Cash Sales</span><span>+ {formatPeso(closedSummary.summary.cashPaymentsTotal)}</span></div>
-            <div className="flex justify-between"><span>Cash Voids / Refunds</span><span>− {formatPeso(closedSummary.summary.cashRefundsTotal)}</span></div>
-            <div className="flex justify-between border-t pt-1 font-medium"><span>Expected Cash</span><span>{formatPeso(closedSummary.expectedCash)}</span></div>
-            <div className="flex justify-between"><span>Counted Cash</span><span>{formatPeso(closedSummary.countedCash)}</span></div>
-            <div className="flex justify-between border-t pt-1 font-semibold">
-              <span>Difference</span>
-              <span className={Number(closedSummary.difference) === 0 ? 'text-green-800' : 'text-orange-800'}>
-                {Number(closedSummary.difference) > 0 ? `+${formatPeso(closedSummary.difference)} (Over)` : Number(closedSummary.difference) < 0 ? `${formatPeso(closedSummary.difference)} (Short)` : `${formatPeso(0)} (Exact)`}
-              </span>
+        <BentoCard tone="success">
+          <BentoHeader
+            icon={<PosIcon.Cash />}
+            title="Shift Closed"
+            subtitle="End-of-shift drawer reconciliation summary"
+            action={
+              <FintechBadge tone={Number(closedSummary.difference) === 0 ? 'success' : 'warning'}>
+                {Number(closedSummary.difference) > 0
+                  ? `+${formatPeso(closedSummary.difference)} (Over)`
+                  : Number(closedSummary.difference) < 0
+                    ? `${formatPeso(closedSummary.difference)} (Short)`
+                    : `${formatPeso(0)} (Exact)`}
+              </FintechBadge>
+            }
+          />
+          <div className="grid gap-4 p-5 lg:grid-cols-12">
+            <div className="divide-y divide-[#273442] rounded-xl border border-[#273442] bg-[#1B2633] px-4 py-2 lg:col-span-8">
+              <LedgerRow label="Opening Cash" value={formatPeso(closedSummary.openingCash)} />
+              <LedgerRow label="Cash Sales" value={`+ ${formatPeso(closedSummary.summary.cashPaymentsTotal)}`} valueClassName="text-[#22C55E]" />
+              <LedgerRow label="Cash Voids / Refunds" value={`− ${formatPeso(closedSummary.summary.cashRefundsTotal)}`} valueClassName="text-[#F59E0B]" />
+              <LedgerRow label="Expected Cash" value={formatPeso(closedSummary.expectedCash)} strong />
+              <LedgerRow label="Counted Cash" value={formatPeso(closedSummary.countedCash)} />
+              <LedgerRow
+                label="Difference"
+                strong
+                valueClassName={Number(closedSummary.difference) === 0 ? 'text-[#22C55E]' : 'text-[#F59E0B]'}
+                value={
+                  Number(closedSummary.difference) > 0
+                    ? `+${formatPeso(closedSummary.difference)} (Over)`
+                    : Number(closedSummary.difference) < 0
+                      ? `${formatPeso(closedSummary.difference)} (Short)`
+                      : `${formatPeso(0)} (Exact)`
+                }
+              />
             </div>
-            <p className="pt-2 text-xs text-muted-foreground">E-wallet/card sales during shift: {formatPeso(closedSummary.summary.cashlessTotal)}</p>
-          </CardContent>
-        </Card>
+            <div className="flex flex-col justify-between rounded-xl border border-[#273442] bg-[#1B2633] p-4 lg:col-span-4">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">E-Wallet / Card Sales</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-[#38BDF8]">
+                  {formatPeso(closedSummary.summary.cashlessTotal)}
+                </p>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  Processed outside the physical cash drawer during this shift.
+                </p>
+              </div>
+              <p className="mt-4 text-xs text-[#94A3B8]">
+                Completed sales: <strong className="tabular-nums text-[#F1F5F9]">{closedSummary.summary.completedSalesCount}</strong>
+              </p>
+            </div>
+          </div>
+        </BentoCard>
       )}
 
       {!current.isLoading && !shift && (
-        <Card>
-          <CardHeader><CardTitle>Open Shift</CardTitle></CardHeader>
-          <CardContent>
-            <form onSubmit={onOpen} className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Count the starting cash in your register before ringing up sales.
-              </p>
-              <div className="space-y-1.5">
-                <Label htmlFor="opening-cash">Opening Cash (PHP)</Label>
-                <Input
+        <div className="grid gap-4 lg:grid-cols-12">
+          <BentoCard className="lg:col-span-7">
+            <BentoHeader
+              icon={<PosIcon.Clock />}
+              title="Open Shift"
+              subtitle="Count the starting cash in your register before ringing up sales"
+            />
+            <form onSubmit={onOpen} className="space-y-5 p-5">
+              <div className="space-y-2">
+                <Label htmlFor="opening-cash" className="text-[#CBD5E1]">Opening Cash (PHP)</Label>
+                <FintechInput
                   id="opening-cash"
                   type="number"
                   step="0.01"
@@ -112,78 +171,162 @@ export default function ShiftPage() {
                   autoFocus
                   value={openingCash}
                   onChange={(e) => setOpeningCash(e.target.value)}
+                  className="h-12 text-lg font-semibold tabular-nums"
                 />
               </div>
-              <div className="flex flex-wrap gap-2">
-                {[500, 1000, 2000, 5000].map((v) => (
-                  <Button key={v} type="button" size="sm" variant="outline" onClick={() => setOpeningCash(String(v))}>
-                    {formatPeso(v)}
-                  </Button>
-                ))}
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-[#94A3B8]">Quick Float Presets</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[500, 1000, 2000, 5000].map((v) => (
+                    <FintechButton
+                      key={v}
+                      type="button"
+                      size="md"
+                      variant="secondary"
+                      className="h-11 font-semibold tabular-nums"
+                      onClick={() => setOpeningCash(String(v))}
+                    >
+                      {formatPeso(v)}
+                    </FintechButton>
+                  ))}
+                </div>
               </div>
-              <Button type="submit" disabled={openShift.isPending}>
+              <FintechButton type="submit" size="lg" className="w-full sm:w-auto" disabled={openShift.isPending}>
                 {openShift.isPending ? 'Opening…' : 'Open Shift'}
-              </Button>
+              </FintechButton>
             </form>
-          </CardContent>
-        </Card>
+          </BentoCard>
+
+          <BentoCard className="lg:col-span-5">
+            <BentoHeader
+              icon={<PosIcon.Cash />}
+              title="Drawer Checklist"
+              subtitle="Before opening your shift"
+            />
+            <div className="space-y-3 p-5 text-sm">
+              <div className="rounded-xl border border-[#273442] bg-[#1B2633] p-3.5">
+                <p className="font-medium text-[#F1F5F9]">1. Verify starting float</p>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  Count bills and coins in the register drawer and enter the exact starting PHP amount.
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#273442] bg-[#1B2633] p-3.5">
+                <p className="font-medium text-[#F1F5F9]">2. One active shift per cashier</p>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  All cash payments, cash voids/refunds, and cashless totals are tracked automatically against this shift.
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#273442] bg-[#1B2633] p-3.5">
+                <p className="font-medium text-[#F1F5F9]">3. Ready to sell</p>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  Once opened, head straight to POS Sale to scan barcodes and process checkouts.
+                </p>
+              </div>
+            </div>
+          </BentoCard>
+        </div>
       )}
 
       {shift && (
-        <div className="space-y-4">
-          <Card>
-            <CardHeader><CardTitle>Current Shift Summary</CardTitle></CardHeader>
-            <CardContent className="space-y-1.5 text-sm">
-              <div className="flex justify-between"><span className="text-muted-foreground">Opened at</span><span>{new Date(shift.openedAt).toLocaleString()}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Completed sales</span><span>{shift.summary.completedSalesCount}</span></div>
-              <div className="flex justify-between"><span>Opening Cash</span><span>{formatPeso(shift.summary.openingCash)}</span></div>
-              <div className="flex justify-between"><span>Cash Payments</span><span>+ {formatPeso(shift.summary.cashPaymentsTotal)}</span></div>
-              <div className="flex justify-between"><span>Cash Voids / Refunds ({shift.summary.voidedOrRefundedCashCount})</span><span>− {formatPeso(shift.summary.cashRefundsTotal)}</span></div>
-              <div className="flex justify-between border-t pt-2 text-base font-semibold">
-                <span>Expected Cash in Drawer</span><span>{formatPeso(shift.summary.expectedCash)}</span>
-              </div>
-              <div className="flex justify-between pt-1 text-xs text-muted-foreground">
-                <span>E-Wallet / Card Sales (outside cash drawer)</span>
-                <span>{formatPeso(shift.summary.cashlessTotal)}</span>
-              </div>
-            </CardContent>
-          </Card>
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-7">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <BentoMetric
+                label="Expected Cash in Drawer"
+                value={formatPeso(shift.summary.expectedCash)}
+                tone="success"
+              />
+              <BentoMetric
+                label="Completed Sales"
+                value={shift.summary.completedSalesCount}
+                hint="Paid orders in shift"
+              />
+              <BentoMetric
+                label="E-Wallet / Card"
+                value={formatPeso(shift.summary.cashlessTotal)}
+                hint="Outside cash drawer"
+                tone="accent"
+              />
+            </div>
 
-          <Card>
-            <CardHeader><CardTitle>Close Shift</CardTitle></CardHeader>
-            <CardContent>
-              <form onSubmit={onClose} className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  Count all cash in your drawer. You cannot close your shift if you have open, held, or pending-payment sales.
-                </p>
-                <div className="space-y-1.5">
-                  <Label htmlFor="counted-cash">Counted Cash (PHP)</Label>
-                  <Input
-                    id="counted-cash"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={countedCash}
-                    onChange={(e) => setCountedCash(e.target.value)}
-                    placeholder={shift.summary.expectedCash}
-                  />
-                </div>
-                {previewDiff !== null && (
-                  <p className="text-sm">
-                    Difference:{' '}
-                    <strong className={Math.abs(previewDiff) < 0.005 ? 'text-green-700' : 'text-orange-700'}>
-                      {previewDiff > 0 ? `+${formatPeso(previewDiff)} (Over)` : previewDiff < 0 ? `${formatPeso(previewDiff)} (Short)` : `${formatPeso(0)} (Exact)`}
+            <BentoCard>
+              <BentoHeader
+                icon={<PosIcon.Cash />}
+                title="Current Shift Summary"
+                subtitle={`Opened at ${new Date(shift.openedAt).toLocaleString()}`}
+              />
+              <div className="divide-y divide-[#273442] px-5 py-3">
+                <LedgerRow label="Opened at" value={new Date(shift.openedAt).toLocaleString()} muted />
+                <LedgerRow label="Completed sales" value={shift.summary.completedSalesCount} muted />
+                <LedgerRow label="Opening Cash" value={formatPeso(shift.summary.openingCash)} />
+                <LedgerRow label="Cash Payments" value={`+ ${formatPeso(shift.summary.cashPaymentsTotal)}`} valueClassName="text-[#22C55E]" />
+                <LedgerRow
+                  label={`Cash Voids / Refunds (${shift.summary.voidedOrRefundedCashCount})`}
+                  value={`− ${formatPeso(shift.summary.cashRefundsTotal)}`}
+                  valueClassName="text-[#F59E0B]"
+                />
+                <LedgerRow label="Expected Cash in Drawer" value={formatPeso(shift.summary.expectedCash)} strong />
+                <LedgerRow
+                  label="E-Wallet / Card Sales (outside cash drawer)"
+                  value={formatPeso(shift.summary.cashlessTotal)}
+                  muted
+                />
+              </div>
+            </BentoCard>
+          </div>
+
+          <BentoCard className="lg:col-span-5">
+            <BentoHeader
+              icon={<PosIcon.Clock />}
+              title="Close Shift"
+              subtitle="Count drawer cash and verify variance"
+            />
+            <form onSubmit={onClose} className="space-y-4 p-5">
+              <p className="rounded-xl border border-[#273442] bg-[#1B2633] p-3.5 text-xs leading-relaxed text-[#94A3B8]">
+                Count all cash in your drawer. You cannot close your shift if you have open, held, or pending-payment sales.
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="counted-cash" className="text-[#CBD5E1]">Counted Cash (PHP)</Label>
+                <FintechInput
+                  id="counted-cash"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={countedCash}
+                  onChange={(e) => setCountedCash(e.target.value)}
+                  placeholder={shift.summary.expectedCash}
+                  className="h-12 text-lg font-semibold tabular-nums"
+                />
+              </div>
+
+              {previewDiff !== null && (
+                <div
+                  className={
+                    Math.abs(previewDiff) < 0.005
+                      ? 'rounded-xl border border-[#22C55E]/35 bg-[#22C55E]/10 px-4 py-3 text-sm'
+                      : 'rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-4 py-3 text-sm'
+                  }
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#CBD5E1]">Difference</span>
+                    <strong className={Math.abs(previewDiff) < 0.005 ? 'tabular-nums text-[#22C55E]' : 'tabular-nums text-[#F59E0B]'}>
+                      {previewDiff > 0
+                        ? `+${formatPeso(previewDiff)} (Over)`
+                        : previewDiff < 0
+                          ? `${formatPeso(previewDiff)} (Short)`
+                          : `${formatPeso(0)} (Exact)`}
                     </strong>
-                  </p>
-                )}
-                <Button type="submit" variant="destructive" disabled={closeShift.isPending}>
-                  {closeShift.isPending ? 'Closing…' : 'Close Shift'}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+                  </div>
+                </div>
+              )}
+
+              <FintechButton type="submit" variant="danger" size="lg" className="w-full" disabled={closeShift.isPending}>
+                {closeShift.isPending ? 'Closing…' : 'Close Shift'}
+              </FintechButton>
+            </form>
+          </BentoCard>
         </div>
       )}
-    </div>
+    </CashierCanvas>
   );
 }

@@ -4,16 +4,24 @@ import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import {
+  BentoCard,
+  BentoHeader,
+  CashierCanvas,
+  FintechBadge,
+  FintechButton,
+  FintechDialog,
+  FintechInput,
+  FintechSaleStatusBadge,
+  LedgerRow,
+  PosIcon,
+  fintechBtnClass,
+} from '@/components/pos/bento';
 import { ReceiptView } from '@/components/receipt-view';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Dialog } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { useDebounced } from '@/hooks/use-debounce';
 import { type PayResult, usePaySale, useReceipt, useReopenPendingSale, useSimulatePayment } from '@/hooks/use-payments';
-import { Product, ProductPage, useProductSearch } from '@/hooks/use-products';
+import { PAGE_SIZE, Product, ProductPage, useProducts, useProductSearch } from '@/hooks/use-products';
 import { CURRENT_KEY, PaymentMethod, Sale, SaleAction, SaleItem, useCreateSale, useCurrentSale, useSaleAction } from '@/hooks/use-sales';
 import { useCurrentShift } from '@/hooks/use-shifts';
 import { api, errorMessage } from '@/lib/api';
@@ -67,31 +75,190 @@ function ScanBar({ onAdd, disabled, focusSignal }: { onAdd: (p: Product) => Prom
   }
 
   return (
-    <form onSubmit={submit} className="relative space-y-1">
-      <Input
-        ref={inputRef}
-        autoFocus
-        disabled={disabled}
-        value={term}
-        onChange={(e) => { setTerm(e.target.value); setMsg(null); }}
-        placeholder="Scan barcode or type a product name, then press Enter  (F2 to focus)"
-        className="h-14 text-lg"
-        aria-label="Scan or search product"
-      />
-      {msg && <p role="alert" className="text-sm text-orange-700">{msg}</p>}
+    <form onSubmit={submit} className="relative space-y-1.5">
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#38BDF8]">
+          <PosIcon.Scan className="h-5 w-5" />
+        </span>
+        <FintechInput
+          ref={inputRef}
+          autoFocus
+          disabled={disabled}
+          value={term}
+          onChange={(e) => { setTerm(e.target.value); setMsg(null); }}
+          placeholder="Scan barcode or type a product name, then press Enter  (F2 to focus)"
+          className="h-12 pl-11 pr-14 text-base"
+          aria-label="Scan or search product"
+        />
+        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-[#273442] bg-[#1B2633] px-2 py-0.5 text-[11px] font-medium text-[#94A3B8] sm:inline-block">
+          F2
+        </kbd>
+      </div>
+      {msg && <p role="alert" className="text-sm text-[#F59E0B]">{msg}</p>}
       {suggestions.length > 0 && !disabled && (
-        <ul className="absolute z-20 max-h-80 w-full overflow-auto rounded-md border bg-background shadow-md">
+        <ul className="absolute z-20 max-h-80 w-full overflow-auto rounded-xl border border-[#273442] bg-[#151D27] shadow-2xl">
           {suggestions.map((p) => (
             <li key={p.id}>
-              <button type="button" onClick={() => void add(p)} className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-accent">
-                <span><span className="font-medium">{p.name}</span> <span className="text-xs text-muted-foreground">{p.barcode ?? p.sku}</span></span>
-                <span className="text-right text-sm"><strong>{formatPeso(p.sellingPrice)}</strong> <span className="text-xs text-muted-foreground">· {p.stockQty} left</span></span>
+              <button
+                type="button"
+                onClick={() => void add(p)}
+                className="flex w-full items-center justify-between border-b border-[#273442] px-4 py-3 text-left last:border-b-0 hover:bg-[#1B2633]"
+              >
+                <span>
+                  <span className="font-medium text-[#F1F5F9]">{p.name}</span>{' '}
+                  <span className="text-xs text-[#94A3B8]">{p.barcode ?? p.sku}</span>
+                </span>
+                <span className="text-right text-sm">
+                  <strong className="tabular-nums text-[#38BDF8]">{formatPeso(p.sellingPrice)}</strong>{' '}
+                  <span className="text-xs text-[#94A3B8]">· {p.stockQty} left</span>
+                </span>
               </button>
             </li>
           ))}
         </ul>
       )}
     </form>
+  );
+}
+
+// ───────────── browsable product grid (presentation layer over existing useProducts hook)
+function ProductGrid({
+  disabled,
+  cartQtyByProduct,
+  onAdd,
+}: {
+  disabled: boolean;
+  cartQtyByProduct: Map<number, number>;
+  onAdd: (p: Product) => Promise<unknown>;
+}) {
+  const [searchInput, setSearchInput] = useState('');
+  const [page, setPage] = useState(1);
+  const debouncedSearch = useDebounced(searchInput.trim(), 250);
+  const products = useProducts({ search: debouncedSearch || undefined, page });
+  const totalPages = products.data ? Math.max(1, Math.ceil(products.data.total / PAGE_SIZE)) : 1;
+
+  return (
+    <BentoCard className="flex flex-1 flex-col">
+      <BentoHeader
+        icon={<PosIcon.Grid />}
+        title="Product Grid"
+        subtitle="Tap a product card to add 1 unit to the cart"
+        action={
+          <FintechBadge tone="neutral" className="tabular-nums">
+            {products.data ? `${products.data.total} items` : 'Loading…'}
+          </FintechBadge>
+        }
+      />
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="relative">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]">
+            <PosIcon.Search />
+          </span>
+          <FintechInput
+            value={searchInput}
+            onChange={(e) => { setSearchInput(e.target.value); setPage(1); }}
+            placeholder="Filter catalog by name, brand, barcode, or SKU…"
+            className="h-10 pl-10 pr-16 text-sm"
+            aria-label="Filter product grid"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => { setSearchInput(''); setPage(1); }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-0.5 text-xs font-medium text-[#94A3B8] hover:bg-[#1B2633] hover:text-[#F1F5F9]"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
+        {products.isLoading && !products.data && (
+          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className="h-28 rounded-xl border border-[#273442] bg-[#1B2633]/60 p-3.5" />
+            ))}
+          </div>
+        )}
+
+        {products.isError && (
+          <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-3.5 py-2.5 text-sm text-[#FCA5A5]">
+            {errorMessage(products.error)}
+          </p>
+        )}
+
+        {products.data && products.data.items.length === 0 && (
+          <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[#273442] bg-[#1B2633]/40 p-8 text-center text-sm text-[#94A3B8]">
+            No products match your filter.
+          </div>
+        )}
+
+        {products.data && products.data.items.length > 0 && (
+          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+            {products.data.items.map((p) => {
+              const outOfStock = p.stockQty <= 0;
+              const lowStock = p.stockQty > 0 && p.stockQty <= p.reorderLevel;
+              const inCart = cartQtyByProduct.get(p.id) ?? 0;
+              const meta = [p.brand, p.size].filter(Boolean).join(' · ');
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={disabled || outOfStock}
+                  onClick={() => void onAdd(p)}
+                  className={cn(
+                    'group flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]',
+                    outOfStock || disabled
+                      ? 'cursor-not-allowed border-[#273442]/60 bg-[#1B2633]/40 opacity-45'
+                      : 'border-[#273442] bg-[#1B2633] hover:border-[#38BDF8]/60 hover:bg-[#223041] active:bg-[#273442]',
+                    inCart > 0 && !outOfStock && 'border-[#38BDF8]/65 bg-[#1B2633]',
+                  )}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="line-clamp-2 text-sm font-semibold leading-snug text-[#F1F5F9]">{p.name}</span>
+                      {inCart > 0 && (
+                        <span className="shrink-0 rounded-full bg-[#38BDF8] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#0B0F14]">
+                          {inCart}
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-[#94A3B8]">
+                      {meta ? `${meta} · ` : ''}{p.category.name}
+                    </p>
+                    {(p.barcode || p.sku) && (
+                      <p className="truncate font-mono text-[11px] text-[#94A3B8]/70">{p.barcode ?? p.sku}</p>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#273442] pt-2.5">
+                    <span className="text-base font-bold tabular-nums text-[#F1F5F9]">{formatPeso(p.sellingPrice)}</span>
+                    <FintechBadge tone={outOfStock ? 'error' : lowStock ? 'warning' : 'success'} className="tabular-nums">
+                      {outOfStock ? 'Out' : `${p.stockQty} ${p.unit}`}
+                    </FintechBadge>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {products.data && products.data.total > 0 && (
+          <div className="mt-auto flex items-center justify-between border-t border-[#273442] pt-3 text-xs text-[#94A3B8]">
+            <span className="tabular-nums">
+              Page {page} of {totalPages}
+            </span>
+            <div className="flex items-center gap-2">
+              <FintechButton type="button" size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                Previous
+              </FintechButton>
+              <FintechButton type="button" size="sm" variant="secondary" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
+                Next
+              </FintechButton>
+            </div>
+          </div>
+        )}
+      </div>
+    </BentoCard>
   );
 }
 
@@ -105,14 +272,14 @@ function QtyCell({ item, disabled, onSet }: { item: SaleItem; disabled: boolean;
     else setText(String(item.quantity));
   };
   return (
-    <div className="flex items-center justify-center gap-1">
-      <Button type="button" variant="outline" className="h-11 w-11 text-lg" disabled={disabled || item.quantity <= 1} onClick={() => onSet(item.quantity - 1)} aria-label="Decrease quantity">−</Button>
-      <Input
+    <div className="flex items-center gap-1.5">
+      <FintechButton type="button" variant="secondary" className="h-9 w-9 rounded-lg px-0 text-base" disabled={disabled || item.quantity <= 1} onClick={() => onSet(item.quantity - 1)} aria-label="Decrease quantity">−</FintechButton>
+      <FintechInput
         disabled={disabled}
-        className="h-11 w-16 text-center text-base" inputMode="numeric" value={text} aria-label="Quantity"
+        className="h-9 w-14 rounded-lg px-1.5 text-center text-sm font-medium tabular-nums" inputMode="numeric" value={text} aria-label="Quantity"
         onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), commit())}
       />
-      <Button type="button" variant="outline" className="h-11 w-11 text-lg" disabled={disabled} onClick={() => onSet(item.quantity + 1)} aria-label="Increase quantity">+</Button>
+      <FintechButton type="button" variant="secondary" className="h-9 w-9 rounded-lg px-0 text-base" disabled={disabled} onClick={() => onSet(item.quantity + 1)} aria-label="Increase quantity">+</FintechButton>
     </div>
   );
 }
@@ -135,29 +302,39 @@ function DiscountDialog({ sale, onClose, run }: { sale: Sale; onClose: () => voi
   }
 
   const radio = (value: typeof kind, label: string) => (
-    <label className="flex items-center gap-2 text-sm"><input type="radio" checked={kind === value} onChange={() => setKind(value)} /> {label}</label>
+    <label
+      className={cn(
+        'flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors',
+        kind === value
+          ? 'border-[#38BDF8] bg-[#38BDF8]/12 text-[#F1F5F9]'
+          : 'border-[#273442] bg-[#1B2633] text-[#94A3B8] hover:text-[#F1F5F9]',
+      )}
+    >
+      <input type="radio" checked={kind === value} onChange={() => setKind(value)} className="accent-[#38BDF8]" />
+      <span>{label}</span>
+    </label>
   );
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title="Discount" description="One discount per sale. Applying a new one replaces the current one.">
-      <form onSubmit={apply} className="space-y-3">
-        <div className="flex flex-wrap gap-4">{radio('SENIOR_CITIZEN', 'Senior Citizen (20%)')}{radio('PWD', 'PWD (20%)')}{radio('CODE', 'Discount code')}</div>
+    <FintechDialog open onOpenChange={(o) => !o && onClose()} title="Discount" description="One discount per sale. Applying a new one replaces the current one.">
+      <form onSubmit={apply} className="space-y-4">
+        <div className="flex flex-wrap gap-2">{radio('SENIOR_CITIZEN', 'Senior Citizen (20%)')}{radio('PWD', 'PWD (20%)')}{radio('CODE', 'Discount code')}</div>
         {kind === 'CODE' ? (
-          <div className="space-y-1.5"><Label htmlFor="d-code">Code</Label><Input id="d-code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} /></div>
+          <div className="space-y-2"><Label htmlFor="d-code" className="text-[#CBD5E1]">Code</Label><FintechInput id="d-code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} /></div>
         ) : (
-          <div className="space-y-1.5"><Label htmlFor="d-id">ID number (recorded on the sale)</Label><Input id="d-id" autoFocus value={idNumber} onChange={(e) => setIdNumber(e.target.value)} /></div>
+          <div className="space-y-2"><Label htmlFor="d-id" className="text-[#CBD5E1]">ID number (recorded on the sale)</Label><FintechInput id="d-id" autoFocus value={idNumber} onChange={(e) => setIdNumber(e.target.value)} /></div>
         )}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex justify-between">
+        {error && <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-3 py-2 text-sm text-[#FCA5A5]">{error}</p>}
+        <div className="flex justify-between gap-2 pt-1">
           {sale.discountType ? (
-            <Button type="button" variant="outline" onClick={async () => { if (await run({ action: 'REMOVE_DISCOUNT' })) onClose(); }}>Remove discount</Button>
+            <FintechButton type="button" variant="dangerSoft" size="sm" onClick={async () => { if (await run({ action: 'REMOVE_DISCOUNT' })) onClose(); }}>Remove discount</FintechButton>
           ) : <span />}
           <div className="flex gap-2">
-            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button type="submit">Apply</Button>
+            <FintechButton type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</FintechButton>
+            <FintechButton type="submit" variant="primary" size="sm">Apply</FintechButton>
           </div>
         </div>
       </form>
-    </Dialog>
+    </FintechDialog>
   );
 }
 
@@ -282,7 +459,7 @@ function PayDialog({
   }
 
   return (
-    <Dialog
+    <FintechDialog
       open
       onOpenChange={(o) => !o && !pay.isPending && onClose()}
       title={`Checkout — ${liveSale.transactionNo}`}
@@ -290,27 +467,30 @@ function PayDialog({
     >
       <div className="space-y-4">
         <div className="grid grid-cols-3 gap-2">
-          {(['CASH', 'EWALLET', 'CARD'] as PaymentMethod[]).map((m) => (
-            <Button
-              key={m}
-              type="button"
-              variant={method === m ? 'default' : 'outline'}
-              disabled={pay.isPending || (isPendingOrFailed && m === 'CASH')}
-              onClick={() => { setMethod(m); setError(null); setStatusMsg(null); }}
-            >
-              {m === 'CASH' ? 'Cash' : m === 'EWALLET' ? 'E-Wallet' : 'Card'}
-            </Button>
-          ))}
+          {(['CASH', 'EWALLET', 'CARD'] as PaymentMethod[]).map((m) => {
+            const active = method === m;
+            return (
+              <FintechButton
+                key={m}
+                type="button"
+                variant={active ? 'primary' : 'secondary'}
+                disabled={pay.isPending || (isPendingOrFailed && m === 'CASH')}
+                onClick={() => { setMethod(m); setError(null); setStatusMsg(null); }}
+              >
+                {m === 'CASH' ? 'Cash' : m === 'EWALLET' ? 'E-Wallet' : 'Card'}
+              </FintechButton>
+            );
+          })}
         </div>
 
-        {error && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-800">{error}</p>}
-        {statusMsg && <p role="status" className="rounded-md bg-orange-50 p-2 text-sm text-orange-900">{statusMsg}</p>}
+        {error && <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-3 py-2 text-sm text-[#FCA5A5]">{error}</p>}
+        {statusMsg && <p role="status" className="rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/12 px-3 py-2 text-sm text-[#FDE68A]">{statusMsg}</p>}
 
         {method === 'CASH' ? (
-          <form onSubmit={submitCash} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="cash-tendered">Amount Tendered (PHP)</Label>
-              <Input
+          <form onSubmit={submitCash} className="space-y-3.5">
+            <div className="space-y-2">
+              <Label htmlFor="cash-tendered" className="text-[#CBD5E1]">Amount Tendered (PHP)</Label>
+              <FintechInput
                 id="cash-tendered"
                 type="number"
                 step="0.01"
@@ -318,97 +498,104 @@ function PayDialog({
                 autoFocus
                 value={tendered}
                 onChange={(e) => setTendered(e.target.value)}
-                className="h-12 text-lg"
+                className="h-12 text-lg font-semibold tabular-nums"
               />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" variant="outline" onClick={() => setTendered(liveSale.total)}>Exact</Button>
+              <FintechButton type="button" size="sm" variant="secondary" onClick={() => setTendered(liveSale.total)}>Exact</FintechButton>
               {[100, 200, 500, 1000].map((v) => (
-                <Button key={v} type="button" size="sm" variant="outline" onClick={() => setTendered(String(v))}>{formatPeso(v)}</Button>
+                <FintechButton key={v} type="button" size="sm" variant="secondary" className="tabular-nums" onClick={() => setTendered(String(v))}>{formatPeso(v)}</FintechButton>
               ))}
             </div>
-            <div className="rounded-md border bg-muted/40 p-3 text-sm">
-              <div className="flex justify-between"><span>Total</span><span>{formatPeso(liveSale.total)}</span></div>
+            <div className="space-y-1.5 rounded-xl border border-[#273442] bg-[#1B2633] p-3.5 text-sm">
+              <div className="flex justify-between text-[#94A3B8]"><span>Total</span><span className="tabular-nums text-[#F1F5F9]">{formatPeso(liveSale.total)}</span></div>
               <div className="flex justify-between font-semibold">
-                <span>Change</span>
-                <span className={validCash ? 'text-green-700' : 'text-destructive'}>
+                <span className="text-[#CBD5E1]">Change</span>
+                <span className={cn('tabular-nums', validCash ? 'text-[#22C55E]' : 'text-[#EF4444]')}>
                   {validCash ? formatPeso(change) : `Short by ${formatPeso(totalNum - (Number.isFinite(tenderedNum) ? tenderedNum : 0))}`}
                 </span>
               </div>
             </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={onClose} disabled={pay.isPending}>Cancel</Button>
-              <Button type="submit" disabled={pay.isPending || !validCash}>
+            <div className="flex justify-end gap-2 pt-1">
+              <FintechButton type="button" variant="ghost" onClick={onClose} disabled={pay.isPending}>Cancel</FintechButton>
+              <FintechButton type="submit" variant="primary" disabled={pay.isPending || !validCash}>
                 {pay.isPending ? 'Completing…' : 'Confirm Cash Payment'}
-              </Button>
+              </FintechButton>
             </div>
           </form>
         ) : (
-          <div className="space-y-3">
-            <div className="rounded-md border bg-muted/40 p-3 text-sm space-y-1">
-              <p>
-                Method: <strong>{method === 'EWALLET' ? 'E-Wallet (GCash / Maya)' : 'Card'}</strong>
+          <div className="space-y-3.5">
+            <div className="space-y-1.5 rounded-xl border border-[#273442] bg-[#1B2633] p-3.5 text-sm">
+              <p className="text-[#F1F5F9]">
+                Method: <strong className="text-[#38BDF8]">{method === 'EWALLET' ? 'E-Wallet (GCash / Maya)' : 'Card'}</strong>
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-[#94A3B8]">
                 Waits up to 30 seconds for provider confirmation. Stock is deducted only after confirmation.
               </p>
               {activePayment?.providerRef && (
-                <p className="text-xs">Provider Ref: <code className="rounded bg-background px-1 py-0.5">{activePayment.providerRef}</code></p>
+                <p className="text-xs text-[#CBD5E1]">
+                  Provider Ref:{' '}
+                  <code className="rounded-md border border-[#273442] bg-[#0B0F14] px-1.5 py-0.5 text-[#38BDF8]">
+                    {activePayment.providerRef}
+                  </code>
+                </p>
               )}
               {activePayment?.checkoutUrl && (
-                <p className="truncate text-xs">Checkout URL: <span className="text-muted-foreground">{activePayment.checkoutUrl}</span></p>
+                <p className="truncate text-xs text-[#CBD5E1]">
+                  Checkout URL: <span className="text-[#94A3B8]">{activePayment.checkoutUrl}</span>
+                </p>
               )}
             </div>
 
             {pay.isPending && (
-              <div className="space-y-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+              <div className="space-y-2 rounded-xl border border-[#38BDF8]/35 bg-[#38BDF8]/10 p-3.5 text-sm text-[#E0F2FE]">
                 <p className="font-medium">Waiting for customer confirmation…</p>
                 {isWaitingSim && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <Button type="button" size="sm" onClick={() => void handleSimulate('PAID')} disabled={simulate.isPending}>
+                    <FintechButton type="button" size="sm" variant="primary" onClick={() => void handleSimulate('PAID')} disabled={simulate.isPending}>
                       Simulate Paid
-                    </Button>
-                    <Button type="button" size="sm" variant="destructive" onClick={() => void handleSimulate('FAILED')} disabled={simulate.isPending}>
+                    </FintechButton>
+                    <FintechButton type="button" size="sm" variant="danger" onClick={() => void handleSimulate('FAILED')} disabled={simulate.isPending}>
                       Simulate Failed
-                    </Button>
+                    </FintechButton>
                   </div>
                 )}
               </div>
             )}
 
             {isPendingOrFailed && activePayment?.providerRef?.startsWith('sim_') && activePayment.status === 'PENDING' && (
-              <div className="flex flex-wrap gap-2 rounded-md border bg-muted/30 p-2 text-xs">
-                <span className="self-center text-muted-foreground">Simulation callback:</span>
-                <Button type="button" size="sm" variant="outline" onClick={() => void handleSimulate('PAID')} disabled={simulate.isPending}>
+              <div className="flex flex-wrap gap-2 rounded-xl border border-[#273442] bg-[#1B2633] p-2.5 text-xs">
+                <span className="self-center text-[#94A3B8]">Simulation callback:</span>
+                <FintechButton type="button" size="sm" variant="secondary" onClick={() => void handleSimulate('PAID')} disabled={simulate.isPending}>
                   Simulate Paid
-                </Button>
+                </FintechButton>
               </div>
             )}
 
-            <div className="flex flex-wrap justify-between gap-2">
+            <div className="flex flex-wrap justify-between gap-2 pt-1">
               {isPendingOrFailed ? (
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" onClick={switchToCash} disabled={reopen.isPending}>
+                  <FintechButton type="button" variant="secondary" size="sm" onClick={switchToCash} disabled={reopen.isPending}>
                     Switch to Cash
-                  </Button>
-                  <Button type="button" variant="destructive" onClick={onCancelSale}>
+                  </FintechButton>
+                  <FintechButton type="button" variant="dangerSoft" size="sm" onClick={onCancelSale}>
                     Cancel Sale
-                  </Button>
+                  </FintechButton>
                 </div>
               ) : (
                 <span />
               )}
               <div className="flex gap-2">
-                <Button type="button" variant="ghost" onClick={onClose} disabled={pay.isPending}>Close</Button>
-                <Button type="button" onClick={startCashless} disabled={pay.isPending}>
+                <FintechButton type="button" variant="ghost" onClick={onClose} disabled={pay.isPending}>Close</FintechButton>
+                <FintechButton type="button" variant="primary" onClick={startCashless} disabled={pay.isPending}>
                   {pay.isPending ? 'Waiting…' : isPendingOrFailed ? 'Retry Payment' : `Pay with ${method === 'EWALLET' ? 'E-Wallet' : 'Card'}`}
-                </Button>
+                </FintechButton>
               </div>
             </div>
           </div>
         )}
       </div>
-    </Dialog>
+    </FintechDialog>
   );
 }
 
@@ -416,29 +603,33 @@ function PayDialog({
 function CompletedDialog({ result, onDone }: { result: PayResult; onDone: () => void }) {
   const receipt = useReceipt(result.sale.id, false, true);
   return (
-    <Dialog open onOpenChange={(o) => !o && onDone()} title="Payment Complete" description={`Sale ${result.sale.transactionNo} completed.`}>
+    <FintechDialog open onOpenChange={(o) => !o && onDone()} title="Payment Complete" description={`Sale ${result.sale.transactionNo} completed.`}>
       <div className="space-y-4">
         {result.payment.method === 'CASH' && result.payment.changeGiven !== null && (
-          <div className="no-print rounded-md bg-green-50 p-3 text-center">
-            <p className="text-xs uppercase text-green-800">Change Due</p>
-            <p className="text-2xl font-bold text-green-900">{formatPeso(result.payment.changeGiven)}</p>
+          <div className="no-print rounded-xl border border-[#22C55E]/35 bg-[#22C55E]/10 p-3.5 text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">Change Due</p>
+            <p className="mt-0.5 text-3xl font-bold tabular-nums text-[#22C55E]">{formatPeso(result.payment.changeGiven)}</p>
           </div>
         )}
 
-        {receipt.isLoading && <p className="text-sm text-muted-foreground">Loading receipt…</p>}
-        {receipt.isError && <p className="text-sm text-destructive">{errorMessage(receipt.error)}</p>}
-        {receipt.data && <ReceiptView receipt={receipt.data} />}
+        {receipt.isLoading && <p className="text-sm text-[#94A3B8]">Loading receipt…</p>}
+        {receipt.isError && <p className="text-sm text-[#FCA5A5]">{errorMessage(receipt.error)}</p>}
+        {receipt.data && (
+          <div className="rounded-xl border border-[#273442] bg-[#1B2633] p-3 print:border-0 print:bg-white print:p-0">
+            <ReceiptView receipt={receipt.data} />
+          </div>
+        )}
 
         <div className="no-print flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={() => window.print()} disabled={!receipt.data}>
+          <FintechButton type="button" variant="secondary" onClick={() => window.print()} disabled={!receipt.data}>
             Print Receipt
-          </Button>
-          <Button type="button" onClick={onDone}>
+          </FintechButton>
+          <FintechButton type="button" variant="primary" onClick={onDone}>
             New Sale
-          </Button>
+          </FintechButton>
         </div>
       </div>
-    </Dialog>
+    </FintechDialog>
   );
 }
 
@@ -498,103 +689,219 @@ export default function PosPage() {
     }
   }
 
+  const cartQtyByProduct = new Map((sale?.items ?? []).map((i) => [i.productId, i.quantity]));
+
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="no-print space-y-3 lg:col-span-2">
-        <div className="flex items-baseline justify-between">
-          <h1 className="text-xl font-semibold">POS Sale</h1>
-          <span className="text-sm text-muted-foreground">{sale ? `Sale ${sale.transactionNo}` : 'No sale started'}</span>
+    <CashierCanvas>
+      <div className="no-print space-y-4">
+        {/* Top Workstation Header Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#F1F5F9]">POS Sale</h1>
+              {sale ? (
+                <div className="flex items-center gap-2">
+                  <FintechBadge tone="neutral" className="font-mono tabular-nums text-[#F1F5F9]">
+                    {sale.transactionNo}
+                  </FintechBadge>
+                  <FintechSaleStatusBadge status={sale.status} />
+                </div>
+              ) : (
+                <FintechBadge tone="neutral">No sale started</FintechBadge>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-[#94A3B8]">
+              {sale ? `Sale ${sale.transactionNo}` : 'No sale started'} · Scan barcode or tap items to ring up an order.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/pos/held" className={fintechBtnClass('secondary', 'sm')}>
+              Held Sales
+            </Link>
+            <Link href="/pos/shift" className={fintechBtnClass('secondary', 'sm')}>
+              {shift ? 'Shift Open' : 'Open Shift'}
+            </Link>
+          </div>
         </div>
 
         {noShift && !sale && (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-300 bg-orange-50 p-3 text-sm text-orange-900">
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F59E0B]/40 bg-[#F59E0B]/12 px-4 py-3 text-sm text-[#FDE68A]">
             <span>You need an open shift before starting a sale.</span>
-            <Button asChild size="sm">
-              <Link href="/pos/shift">Open Shift</Link>
-            </Button>
+            <Link href="/pos/shift" className={fintechBtnClass('primary', 'sm')}>
+              Open Shift
+            </Link>
           </div>
         )}
 
         {isPendingPayment && sale && (
-          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900">
+          <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#38BDF8]/40 bg-[#38BDF8]/12 px-4 py-3 text-sm text-[#E0F2FE]">
             <span>Sale {sale.transactionNo} is waiting for payment confirmation.</span>
             <div className="flex gap-2">
-              <Button size="sm" onClick={() => setShowPay(true)}>Open Payment</Button>
-              <Button size="sm" variant="outline" onClick={() => void reopenPending.mutateAsync(sale.id)}>Switch to Cash</Button>
+              <FintechButton size="sm" variant="primary" onClick={() => setShowPay(true)}>Open Payment</FintechButton>
+              <FintechButton size="sm" variant="secondary" onClick={() => void reopenPending.mutateAsync(sale.id)}>Switch to Cash</FintechButton>
             </div>
           </div>
         )}
 
-        <ScanBar
-          disabled={current.isLoading || noShift || isPendingPayment}
-          focusSignal={focusSignal}
-          onAdd={(p) => run({ action: 'ADD_ITEM', productId: p.id, quantity: 1 })}
-        />
+        {/* Two-Column Bento POS Layout: Left = Product Search & Product Grid, Right = Shopping Cart & Transaction Summary */}
+        <div className="grid items-start gap-4 lg:grid-cols-12">
+          {/* LEFT COLUMN: Product Search + Product Grid */}
+          <div className="flex flex-col gap-4 lg:col-span-7">
+            <BentoCard className="p-4">
+              <div className="mb-2.5 flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">Barcode &amp; Quick Search</span>
+                <span className="text-xs text-[#94A3B8]/80">Press Enter to add exact match</span>
+              </div>
+              <ScanBar
+                disabled={current.isLoading || noShift || isPendingPayment}
+                focusSignal={focusSignal}
+                onAdd={(p) => run({ action: 'ADD_ITEM', productId: p.id, quantity: 1 })}
+              />
+            </BentoCard>
 
-        {error && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-800">{error}</p>}
-        {sale?.warnings && sale.warnings.length > 0 && (
-          <ul role="alert" className="space-y-1 rounded-md bg-orange-50 p-2 text-sm text-orange-900">
-            {sale.warnings.map((w) => <li key={w.productId}>⚠ {w.message}</li>)}
-          </ul>
-        )}
-        {sale?.notices && sale.notices.length > 0 && (
-          <ul className="space-y-1 rounded-md bg-blue-50 p-2 text-sm text-blue-900">{sale.notices.map((n) => <li key={n}>{n}</li>)}</ul>
-        )}
+            <ProductGrid
+              disabled={current.isLoading || noShift || isPendingPayment || busy}
+              cartQtyByProduct={cartQtyByProduct}
+              onAdd={(p) => run({ action: 'ADD_ITEM', productId: p.id, quantity: 1 })}
+            />
+          </div>
 
-        <Card>
-          <CardContent className="p-0">
-            <Table>
-              <THead><TR><TH>Item</TH><TH className="text-right">Price</TH><TH className="text-center">Qty</TH><TH className="text-right">Total</TH><TH /></TR></THead>
-              <TBody>
-                {sale?.items.map((i) => (
-                  <TR key={i.id} className={cn(warnByProduct.has(i.productId) && 'bg-orange-50')}>
-                    <TD><div className="font-medium">{i.productName}</div><div className="text-xs text-muted-foreground">{i.barcode}</div></TD>
-                    <TD className="text-right">{formatPeso(i.unitPrice)}</TD>
-                    <TD><QtyCell item={i} disabled={isPendingPayment} onSet={(q) => void run({ action: 'SET_QUANTITY', productId: i.productId, quantity: q })} /></TD>
-                    <TD className="text-right font-medium">{formatPeso(i.lineTotal)}</TD>
-                    <TD className="text-right"><Button type="button" variant="ghost" className="h-11" disabled={isPendingPayment} onClick={() => void run({ action: 'REMOVE_ITEM', productId: i.productId })} aria-label={`Remove ${i.productName}`}>✕</Button></TD>
-                  </TR>
-                ))}
-                {!hasItems && <TR><TD colSpan={5} className="py-10 text-center text-muted-foreground">Scan or search a product to start the sale.</TD></TR>}
-              </TBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </div>
-
-      <aside className="no-print space-y-3">
-        <Card>
-          <CardContent className="space-y-2 p-4 text-sm">
-            <div className="flex justify-between"><span>Items</span><span>{itemCount}</span></div>
-            <div className="flex justify-between"><span>Subtotal</span><span>{formatPeso(sale?.subtotal ?? 0)}</span></div>
-            <div className="flex justify-between text-green-700">
-              <span>
-                Discount
-                {sale?.discountType && (
-                  <span className="block text-xs text-muted-foreground">
-                    {sale.discountType === 'CODE' ? `Code ${sale.discountCode?.code ?? ''}` : `${DISCOUNT_LABEL[sale.discountType]} · ID ${sale.discountIdNumber}`}
-                  </span>
+          {/* RIGHT COLUMN: Shopping Cart + Transaction Summary */}
+          <aside className="flex flex-col gap-4 lg:sticky lg:top-4 lg:col-span-5">
+            <BentoCard>
+              <BentoHeader
+                icon={<PosIcon.Cart />}
+                title="Shopping Cart"
+                subtitle={sale ? `Transaction ${sale.transactionNo}` : 'Scan or select products to begin'}
+                action={
+                  <FintechBadge tone={hasItems ? 'accent' : 'neutral'} className="tabular-nums">
+                    {itemCount} item{itemCount === 1 ? '' : 's'}
+                  </FintechBadge>
+                }
+              />
+              <div className="space-y-3 p-4">
+                {error && (
+                  <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-3 py-2 text-sm text-[#FCA5A5]">
+                    {error}
+                  </p>
                 )}
-              </span>
-              <span>− {formatPeso(sale?.discountAmount ?? 0)}</span>
-            </div>
-            <div className="flex justify-between"><span>VAT ({Number(sale?.vatRate ?? 12)}%)</span><span>{formatPeso(sale?.vatAmount ?? 0)}</span></div>
-            <div className="flex items-baseline justify-between border-t pt-3 text-lg font-semibold">
-              <span>TOTAL</span><span className="text-3xl">{formatPeso(sale?.total ?? 0)}</span>
-            </div>
-          </CardContent>
-        </Card>
+                {sale?.warnings && sale.warnings.length > 0 && (
+                  <ul role="alert" className="space-y-1 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/12 px-3 py-2 text-xs text-[#FDE68A]">
+                    {sale.warnings.map((w) => <li key={w.productId}>⚠ {w.message}</li>)}
+                  </ul>
+                )}
+                {sale?.notices && sale.notices.length > 0 && (
+                  <ul className="space-y-1 rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/12 px-3 py-2 text-xs text-[#E0F2FE]">
+                    {sale.notices.map((n) => <li key={n}>{n}</li>)}
+                  </ul>
+                )}
 
-        <div className="grid grid-cols-2 gap-2">
-          <Button size="lg" variant="outline" disabled={busy || !sale || isPendingPayment} onClick={() => setShowDiscount(true)}>Discount</Button>
-          <Button size="lg" variant="outline" disabled={busy || !hasItems || isPendingPayment} onClick={onHold}>Hold</Button>
-          <Button size="lg" variant="outline" disabled={busy || !hasItems || isPendingPayment} onClick={onClear}>Clear items</Button>
-          <Button size="lg" variant="destructive" disabled={busy || !sale} onClick={onCancel}>Cancel sale</Button>
+                {hasItems ? (
+                  <div className="max-h-[42vh] divide-y divide-[#273442] overflow-y-auto pr-1">
+                    {sale.items.map((i) => (
+                      <div
+                        key={i.id}
+                        className={cn(
+                          'flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0',
+                          warnByProduct.has(i.productId) && 'rounded-xl bg-[#F59E0B]/10 px-2.5',
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-[#F1F5F9]">{i.productName}</p>
+                            <p className="text-xs text-[#94A3B8]">
+                              <span className="tabular-nums">{formatPeso(i.unitPrice)}</span> each
+                              {i.barcode ? ` · ${i.barcode}` : ''}
+                            </p>
+                          </div>
+                          <FintechButton
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 w-7 shrink-0 rounded-lg px-0 text-[#94A3B8] hover:bg-[#EF4444]/15 hover:text-[#EF4444]"
+                            disabled={isPendingPayment}
+                            onClick={() => void run({ action: 'REMOVE_ITEM', productId: i.productId })}
+                            aria-label={`Remove ${i.productName}`}
+                          >
+                            ✕
+                          </FintechButton>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <QtyCell
+                            item={i}
+                            disabled={isPendingPayment}
+                            onSet={(q) => void run({ action: 'SET_QUANTITY', productId: i.productId, quantity: q })}
+                          />
+                          <span className="text-sm font-semibold tabular-nums text-[#F1F5F9]">{formatPeso(i.lineTotal)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-[#273442] bg-[#1B2633]/40 px-4 py-8 text-center text-sm text-[#94A3B8]">
+                    Scan or search a product to start the sale.
+                  </div>
+                )}
+              </div>
+            </BentoCard>
+
+            <BentoCard>
+              <BentoHeader
+                icon={<PosIcon.Tag />}
+                title="Transaction Summary"
+                subtitle="Subtotal, discounts, VAT, and checkout"
+              />
+              <div className="space-y-4 p-4">
+                <div className="divide-y divide-[#273442] text-sm">
+                  <LedgerRow label="Items" value={itemCount} muted />
+                  <LedgerRow label="Subtotal" value={formatPeso(sale?.subtotal ?? 0)} />
+                  <div className="flex items-start justify-between gap-3 py-2 text-sm">
+                    <span className="text-[#22C55E]">
+                      Discount
+                      {sale?.discountType && (
+                        <span className="block text-xs text-[#94A3B8]">
+                          {sale.discountType === 'CODE'
+                            ? `Code ${sale.discountCode?.code ?? ''}`
+                            : `${DISCOUNT_LABEL[sale.discountType]} · ID ${sale.discountIdNumber}`}
+                        </span>
+                      )}
+                    </span>
+                    <span className="tabular-nums text-[#22C55E]">− {formatPeso(sale?.discountAmount ?? 0)}</span>
+                  </div>
+                  <LedgerRow label={`VAT (${Number(sale?.vatRate ?? 12)}%)`} value={formatPeso(sale?.vatAmount ?? 0)} />
+                </div>
+
+                <div className="flex items-baseline justify-between rounded-xl border border-[#38BDF8]/35 bg-[#1B2633] px-4 py-3.5">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#38BDF8]">Total Due</span>
+                  <span className="text-3xl font-bold tracking-tight tabular-nums text-[#F1F5F9]">
+                    {formatPeso(sale?.total ?? 0)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <FintechButton size="lg" variant="secondary" disabled={busy || !sale || isPendingPayment} onClick={() => setShowDiscount(true)}>
+                    Discount
+                  </FintechButton>
+                  <FintechButton size="lg" variant="secondary" disabled={busy || !hasItems || isPendingPayment} onClick={onHold}>
+                    Hold
+                  </FintechButton>
+                  <FintechButton size="lg" variant="secondary" disabled={busy || !hasItems || isPendingPayment} onClick={onClear}>
+                    Clear items
+                  </FintechButton>
+                  <FintechButton size="lg" variant="dangerSoft" disabled={busy || !sale} onClick={onCancel}>
+                    Cancel sale
+                  </FintechButton>
+                </div>
+
+                <FintechButton size="xl" variant="primary" className="w-full text-lg" disabled={busy || !hasItems} onClick={() => setShowPay(true)}>
+                  {isPendingPayment ? 'Resume Payment' : 'Pay'}
+                </FintechButton>
+              </div>
+            </BentoCard>
+          </aside>
         </div>
-        <Button size="lg" className="h-16 w-full text-lg" disabled={busy || !hasItems} onClick={() => setShowPay(true)}>
-          {isPendingPayment ? 'Resume Payment' : 'Pay'}
-        </Button>
-      </aside>
+      </div>
 
       {showDiscount && sale && <DiscountDialog sale={sale} run={run} onClose={() => setShowDiscount(false)} />}
       {showPay && sale && (
@@ -617,6 +924,6 @@ export default function PosPage() {
           onDone={() => { setCompleted(null); setFocusSignal((n) => n + 1); }}
         />
       )}
-    </div>
+    </CashierCanvas>
   );
 }

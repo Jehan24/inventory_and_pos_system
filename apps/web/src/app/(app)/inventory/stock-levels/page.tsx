@@ -1,6 +1,26 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useAuth } from '@/components/auth-provider';
+import {
+  BentoCard,
+  BentoHeader,
+  CashierCanvas,
+  FintechBadge,
+  FintechButton,
+  FintechInput,
+  FintechSelect,
+  FintechStockBadge,
+  FintechTBody,
+  FintechTD,
+  FintechTH,
+  FintechTHead,
+  FintechTR,
+  FintechTable,
+  PosIcon,
+  fintechBtnClass,
+} from '@/components/pos/bento';
 import { StockBadge } from '@/components/stock-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,6 +33,7 @@ import { errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 export default function StockLevelsPage() {
+  const { user } = useAuth();
   const categories = useCategories();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -29,6 +50,231 @@ export default function StockLevelsPage() {
     search: search || undefined, categoryId: categoryId ? Number(categoryId) : undefined, status: status || undefined, page,
   });
   const totalPages = data ? Math.max(1, Math.ceil(data.total / LEVELS_PAGE)) : 1;
+  const s = data?.summary;
+  const isCashier = user?.role === 'CASHIER';
+
+  if (isCashier) {
+    const summaryTiles: {
+      value: StockStatus | '';
+      label: string;
+      count: number | undefined;
+      hint: string;
+      dotColor: string;
+      valueColor: string;
+      activeRing: string;
+    }[] = [
+      {
+        value: '',
+        label: 'All active products',
+        count: s ? s.inStock + s.lowStock + s.outOfStock : undefined,
+        hint: 'Total active catalog',
+        dotColor: 'bg-[#38BDF8]',
+        valueColor: 'text-[#F1F5F9]',
+        activeRing: 'border-[#38BDF8] bg-[#1B2633]',
+      },
+      {
+        value: 'IN_STOCK',
+        label: 'In Stock',
+        count: s?.inStock,
+        hint: 'Above reorder level',
+        dotColor: 'bg-[#22C55E]',
+        valueColor: 'text-[#22C55E]',
+        activeRing: 'border-[#22C55E] bg-[#1B2633]',
+      },
+      {
+        value: 'LOW_STOCK',
+        label: 'Low Stock',
+        count: s?.lowStock,
+        hint: 'At or below reorder',
+        dotColor: 'bg-[#F59E0B]',
+        valueColor: 'text-[#F59E0B]',
+        activeRing: 'border-[#F59E0B] bg-[#1B2633]',
+      },
+      {
+        value: 'OUT_OF_STOCK',
+        label: 'Out of Stock',
+        count: s?.outOfStock,
+        hint: 'Unavailable for sale',
+        dotColor: 'bg-[#EF4444]',
+        valueColor: 'text-[#EF4444]',
+        activeRing: 'border-[#EF4444] bg-[#1B2633]',
+      },
+    ];
+
+    return (
+      <CashierCanvas>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#F1F5F9]">Stock Levels</h1>
+              {s && (
+                <FintechBadge tone={s.outOfStock > 0 ? 'error' : s.lowStock > 0 ? 'warning' : 'success'} className="tabular-nums">
+                  {s.lowStock} low · {s.outOfStock} out
+                </FintechBadge>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-[#94A3B8]">
+              Monitor real-time shelf availability, low-stock thresholds, and out-of-stock alerts.
+            </p>
+          </div>
+          <Link href="/pos" className={fintechBtnClass('primary', 'sm', 'gap-2')}>
+            <span>POS Sale</span>
+            <PosIcon.ArrowRight />
+          </Link>
+        </div>
+
+        {/* Stock Summary Interactive Bento Row */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {summaryTiles.map((tile) => {
+            const active = status === tile.value;
+            return (
+              <button
+                key={tile.label}
+                type="button"
+                onClick={() => { setStatus(tile.value); setPage(1); }}
+                className={cn(
+                  'rounded-2xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]',
+                  active
+                    ? tile.activeRing
+                    : 'border-[#273442] bg-[#151D27] hover:border-[#38BDF8]/45 hover:bg-[#1B2633]/80',
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    {tile.label}
+                  </span>
+                  <span className={cn('h-2 w-2 rounded-full', tile.dotColor)} aria-hidden="true" />
+                </div>
+                <div className={cn('mt-2 text-2xl font-bold tabular-nums', tile.valueColor)}>
+                  {tile.count ?? '—'}
+                </div>
+                <p className="mt-1 text-xs text-[#94A3B8]">{tile.hint}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Search, Filter & Inventory Table Bento Card */}
+        <BentoCard>
+          <BentoHeader
+            icon={<PosIcon.Box />}
+            title="Product Inventory"
+            subtitle="Read-only stock monitor for counter inquiries"
+            action={
+              data && (
+                <span className="text-xs tabular-nums text-[#94A3B8]">
+                  {data.total} product(s)
+                </span>
+              )
+            }
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#273442] px-5 py-3.5">
+            <div className="relative w-full sm:max-w-sm">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]">
+                <PosIcon.Search />
+              </span>
+              <FintechInput
+                className="h-10 pl-10 pr-14 text-sm"
+                placeholder="Search name, barcode, SKU, brand…"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                aria-label="Search stock levels"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-0.5 text-xs font-medium text-[#94A3B8] hover:bg-[#1B2633] hover:text-[#F1F5F9]"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <FintechSelect
+              className="h-10 w-full sm:max-w-[13rem]"
+              value={categoryId}
+              onChange={(e) => { setCategoryId(e.target.value); setPage(1); }}
+              aria-label="Filter by category"
+            >
+              <option value="">All categories</option>
+              {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </FintechSelect>
+          </div>
+
+          <div>
+            {isLoading && <p className="p-5 text-sm text-[#94A3B8]">Loading…</p>}
+            {isError && <p className="p-5 text-sm text-[#FCA5A5]">{errorMessage(error)}</p>}
+            {data && (
+              <FintechTable>
+                <FintechTHead>
+                  <FintechTR className="hover:bg-transparent">
+                    <FintechTH>Product</FintechTH>
+                    <FintechTH>Barcode / SKU</FintechTH>
+                    <FintechTH>Category</FintechTH>
+                    <FintechTH className="text-right">In stock</FintechTH>
+                    <FintechTH className="text-right">Reorder level</FintechTH>
+                    <FintechTH>Status</FintechTH>
+                  </FintechTR>
+                </FintechTHead>
+                <FintechTBody>
+                  {data.items.map((p) => (
+                    <FintechTR key={p.id}>
+                      <FintechTD>
+                        <div className="font-medium text-[#F1F5F9]">{p.name}</div>
+                        <div className="text-xs text-[#94A3B8]">{[p.brand, p.size].filter(Boolean).join(' · ')}</div>
+                      </FintechTD>
+                      <FintechTD className="font-mono text-xs text-[#94A3B8]">{p.barcode ?? p.sku ?? '—'}</FintechTD>
+                      <FintechTD>
+                        <FintechBadge tone="neutral">{p.category.name}</FintechBadge>
+                      </FintechTD>
+                      <FintechTD
+                        className={cn(
+                          'text-right font-semibold tabular-nums',
+                          p.status === 'OUT_OF_STOCK'
+                            ? 'text-[#EF4444]'
+                            : p.status === 'LOW_STOCK'
+                              ? 'text-[#F59E0B]'
+                              : 'text-[#F1F5F9]',
+                        )}
+                      >
+                        {p.stockQty} {p.unit}
+                      </FintechTD>
+                      <FintechTD className="text-right tabular-nums text-[#94A3B8]">{p.reorderLevel}</FintechTD>
+                      <FintechTD><FintechStockBadge status={p.status} /></FintechTD>
+                    </FintechTR>
+                  ))}
+                  {data.items.length === 0 && (
+                    <FintechTR className="hover:bg-transparent">
+                      <FintechTD colSpan={6} className="py-10 text-center text-[#94A3B8]">
+                        No products match.
+                      </FintechTD>
+                    </FintechTR>
+                  )}
+                </FintechTBody>
+              </FintechTable>
+            )}
+          </div>
+
+          {data && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#273442] px-5 py-3.5 text-xs text-[#94A3B8]">
+              <span className="tabular-nums">{data.total} product(s)</span>
+              <div className="flex items-center gap-2">
+                <FintechButton size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                  Previous
+                </FintechButton>
+                <span className="px-1 tabular-nums">Page {page} of {totalPages}</span>
+                <FintechButton size="sm" variant="secondary" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
+                  Next
+                </FintechButton>
+              </div>
+            </div>
+          )}
+        </BentoCard>
+      </CashierCanvas>
+    );
+  }
 
   const chip = (value: StockStatus | '', label: string, count: number | undefined, tone: string) => (
     <button
@@ -40,7 +286,6 @@ export default function StockLevelsPage() {
       <div className="text-xl font-semibold">{count ?? '—'}</div>
     </button>
   );
-  const s = data?.summary;
 
   return (
     <div className="space-y-4">
