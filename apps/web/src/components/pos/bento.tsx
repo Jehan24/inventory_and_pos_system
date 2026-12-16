@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
  * - Text: #F1F5F9 / #94A3B8
  * - Accents: #38BDF8 (Primary), #22C55E (Success), #F59E0B (Warning), #EF4444 (Error)
  */
-export function CashierCanvas({ children, className }: { children: ReactNode; className?: string }) {
+export function FintechCanvas({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
       className={cn(
@@ -39,6 +39,8 @@ export function CashierCanvas({ children, className }: { children: ReactNode; cl
     </div>
   );
 }
+
+export const CashierCanvas = FintechCanvas;
 
 const CARD_TONE = {
   default: 'border-[#273442] bg-[#151D27] text-[#F1F5F9]',
@@ -419,4 +421,72 @@ export const PosIcon = {
       <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 6l6 6-6 6" />
     </svg>
   ),
+  TrendingUp: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 17l6-6 4 4 8-8" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 7h6v6" />
+    </svg>
+  ),
+  ShieldCheck: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9.5 12.5l1.75 1.75L15 10.5" />
+    </svg>
+  ),
+  Sliders: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" d="M4 7h16M4 17h16" />
+      <circle cx="9" cy="7" r="2" />
+      <circle cx="15" cy="17" r="2" />
+    </svg>
+  ),
+  History: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 3v5h5M12 7v5l3 2" />
+    </svg>
+  ),
+  Layers: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l9 4.5-9 4.5-9-4.5L12 3z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5" />
+    </svg>
+  ),
+  Plus: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" d="M12 5v14M5 12h14" />
+    </svg>
+  ),
+  Users: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <circle cx="9" cy="8" r="3.25" />
+      <path strokeLinecap="round" d="M3 19c0-2.8 2.7-4.5 6-4.5s6 1.7 6 4.5" />
+      <path strokeLinecap="round" d="M16 11a2.75 2.75 0 1 0 0-5.5M17.5 14.8c2 .5 3.5 1.8 3.5 4.2" />
+    </svg>
+  ),
+  Bell: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z" />
+      <path strokeLinecap="round" d="M10 19a2 2 0 0 0 4 0" />
+    </svg>
+  ),
+  FileText: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M14 3v5h5M9 13h6M9 17h4" />
+    </svg>
+  ),
+  Settings: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  ),
+  Download: ({ className }: IconProps) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={cn('h-4 w-4', className)} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </svg>
+  ),
 };
+
+export const FintechIcon = PosIcon;

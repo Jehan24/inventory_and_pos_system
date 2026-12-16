@@ -2,13 +2,23 @@
 
 import { useState } from 'react';
 import { useAuth } from '@/components/auth-provider';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import {
+  BentoCard,
+  BentoHeader,
+  FintechBadge,
+  FintechButton,
+  FintechCanvas,
+  FintechIcon,
+  FintechInput,
+  FintechSelect,
+  FintechTBody,
+  FintechTD,
+  FintechTH,
+  FintechTHead,
+  FintechTR,
+  FintechTable,
+} from '@/components/pos/bento';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import { useAuditLogs } from '@/hooks/use-admin';
 import { useDebounced } from '@/hooks/use-debounce';
 import { errorMessage } from '@/lib/api';
@@ -43,69 +53,143 @@ export default function AuditLogsPage() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold">Audit Logs</h1>
-        <span className="text-xs text-muted-foreground">Key security, pricing, stock, void, shift, and settings events (FR-29).</span>
+    <FintechCanvas>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#F1F5F9]">Audit Logs</h1>
+            {data && (
+              <FintechBadge tone="accent" className="tabular-nums">
+                {data.total} event{data.total === 1 ? '' : 's'}
+              </FintechBadge>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            Key security, pricing, stock, void, shift, and settings events (FR-29).
+          </p>
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1">
-          <Label htmlFor="a-search">Search</Label>
-          <Input
-            id="a-search"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="User, action, entity…"
-            className="w-56"
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="a-action">Action</Label>
-          <Select id="a-action" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }} className="w-52">
-            <option value="">All actions</option>
-            {(data?.actions ?? []).map((a) => <option key={a} value={a}>{a}</option>)}
-          </Select>
-        </div>
-        <div className="space-y-1"><Label htmlFor="a-from">From</Label><Input id="a-from" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className="w-40" /></div>
-        <div className="space-y-1"><Label htmlFor="a-to">To</Label><Input id="a-to" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className="w-40" /></div>
-        {(search || action || from || to) && (
-          <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setAction(''); setFrom(''); setTo(''); setPage(1); }}>Clear</Button>
-        )}
-      </div>
-
-      <Card>
-        <CardContent className="p-0">
-          {isLoading && <p className="p-4 text-sm">Loading…</p>}
-          {isError && <p className="p-4 text-sm text-destructive">{errorMessage(error)}</p>}
-          {data && (
-            <Table>
-              <THead><TR><TH>Timestamp</TH><TH>User</TH><TH>Action</TH><TH>Entity</TH><TH>Details</TH><TH>IP</TH></TR></THead>
-              <TBody>
-                {data.items.map((row) => (
-                  <TR key={row.id}>
-                    <TD className="whitespace-nowrap text-xs">{new Date(row.createdAt).toLocaleString()}</TD>
-                    <TD className="text-sm">{row.user ? `${row.user.fullName} (${row.user.username})` : 'System / Unknown'}</TD>
-                    <TD><Badge tone="gray">{row.action}</Badge></TD>
-                    <TD className="whitespace-nowrap text-xs">{row.entity ? `${row.entity}${row.entityId ? ` #${row.entityId}` : ''}` : '—'}</TD>
-                    <TD className="max-w-md break-words text-xs text-muted-foreground">{summarizeDetails(row.details)}</TD>
-                    <TD className="whitespace-nowrap text-xs text-muted-foreground">{row.ipAddress ?? '—'}</TD>
-                  </TR>
-                ))}
-                {data.items.length === 0 && <TR><TD colSpan={6} className="text-muted-foreground">No audit entries match those filters.</TD></TR>}
-              </TBody>
-            </Table>
+      {/* Search & Filters Bento Card */}
+      <BentoCard className="p-5">
+        <div className="flex flex-wrap items-end gap-3.5">
+          <div className="min-w-[14rem] flex-1 space-y-1.5">
+            <Label htmlFor="a-search" className="text-[#CBD5E1]">Search</Label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]">
+                <FintechIcon.Search />
+              </span>
+              <FintechInput
+                id="a-search"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="User, action, entity…"
+                className="h-10 pl-10 text-sm"
+              />
+            </div>
+          </div>
+          <div className="w-full space-y-1.5 sm:w-56">
+            <Label htmlFor="a-action" className="text-[#CBD5E1]">Action</Label>
+            <FintechSelect id="a-action" value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }} className="h-10">
+              <option value="">All actions</option>
+              {(data?.actions ?? []).map((a) => <option key={a} value={a}>{a}</option>)}
+            </FintechSelect>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="a-from" className="text-[#CBD5E1]">From</Label>
+            <FintechInput id="a-from" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className="h-10 w-40 [color-scheme:dark]" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="a-to" className="text-[#CBD5E1]">To</Label>
+            <FintechInput id="a-to" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className="h-10 w-40 [color-scheme:dark]" />
+          </div>
+          {(search || action || from || to) && (
+            <FintechButton
+              variant="secondary"
+              size="md"
+              onClick={() => { setSearch(''); setAction(''); setFrom(''); setTo(''); setPage(1); }}
+            >
+              Clear
+            </FintechButton>
           )}
-        </CardContent>
-      </Card>
-
-      {data && (
-        <div className="flex items-center justify-end gap-2 text-sm">
-          <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-          <span>Page {page} of {totalPages}</span>
-          <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</Button>
         </div>
-      )}
-    </div>
+      </BentoCard>
+
+      {/* Audit History Table Bento Card */}
+      <BentoCard>
+        <BentoHeader
+          icon={<FintechIcon.FileText />}
+          title="Audit Trail"
+          subtitle="Immutable chronological record of system and user actions"
+          action={
+            data && (
+              <span className="text-xs tabular-nums text-[#94A3B8]">
+                Page {page} of {totalPages}
+              </span>
+            )
+          }
+        />
+        <div>
+          {isLoading && <p className="p-5 text-sm text-[#94A3B8]">Loading…</p>}
+          {isError && <p className="p-5 text-sm text-[#FCA5A5]">{errorMessage(error)}</p>}
+          {data && (
+            <FintechTable>
+              <FintechTHead>
+                <FintechTR className="hover:bg-transparent">
+                  <FintechTH>Timestamp</FintechTH>
+                  <FintechTH>User</FintechTH>
+                  <FintechTH>Action</FintechTH>
+                  <FintechTH>Entity</FintechTH>
+                  <FintechTH>Details</FintechTH>
+                  <FintechTH>IP</FintechTH>
+                </FintechTR>
+              </FintechTHead>
+              <FintechTBody>
+                {data.items.map((row) => (
+                  <FintechTR key={row.id}>
+                    <FintechTD className="whitespace-nowrap text-xs tabular-nums text-[#94A3B8]">
+                      {new Date(row.createdAt).toLocaleString()}
+                    </FintechTD>
+                    <FintechTD className="text-sm text-[#F1F5F9]">
+                      {row.user ? `${row.user.fullName} (${row.user.username})` : 'System / Unknown'}
+                    </FintechTD>
+                    <FintechTD>
+                      <FintechBadge tone="accent" className="font-mono text-[11px]">{row.action}</FintechBadge>
+                    </FintechTD>
+                    <FintechTD className="whitespace-nowrap font-mono text-xs text-[#CBD5E1]">
+                      {row.entity ? `${row.entity}${row.entityId ? ` #${row.entityId}` : ''}` : '—'}
+                    </FintechTD>
+                    <FintechTD className="max-w-md break-words text-xs text-[#94A3B8]">
+                      {summarizeDetails(row.details)}
+                    </FintechTD>
+                    <FintechTD className="whitespace-nowrap font-mono text-xs text-[#94A3B8]">
+                      {row.ipAddress ?? '—'}
+                    </FintechTD>
+                  </FintechTR>
+                ))}
+                {data.items.length === 0 && (
+                  <FintechTR className="hover:bg-transparent">
+                    <FintechTD colSpan={6} className="py-10 text-center text-[#94A3B8]">
+                      No audit entries match those filters.
+                    </FintechTD>
+                  </FintechTR>
+                )}
+              </FintechTBody>
+            </FintechTable>
+          )}
+        </div>
+
+        {data && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#273442] px-5 py-3.5 text-xs text-[#94A3B8]">
+            <span className="tabular-nums">{data.total} audit entry(ies)</span>
+            <div className="flex items-center gap-2">
+              <FintechButton size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</FintechButton>
+              <span className="px-1 tabular-nums">Page {page} of {totalPages}</span>
+              <FintechButton size="sm" variant="secondary" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</FintechButton>
+            </div>
+          </div>
+        )}
+      </BentoCard>
+    </FintechCanvas>
   );
 }

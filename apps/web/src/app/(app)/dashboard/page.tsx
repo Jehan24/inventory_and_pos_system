@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/components/auth-provider';
+import { AdminDashboard } from '@/components/admin/admin-dashboard';
 import { CashierDashboard } from '@/components/pos/cashier-dashboard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,6 +42,18 @@ export default function DashboardPage() {
         stockSummary={levels.data?.summary}
         shiftData={shift.data}
         shiftLoading={shift.isLoading}
+      />
+    );
+  }
+
+  if (isAdmin) {
+    return (
+      <AdminDashboard
+        fullName={user.fullName}
+        health={data}
+        stockSummary={levels.data?.summary}
+        daily={daily.data}
+        pendingApprovalsTotal={pendingApprovals.data?.total}
       />
     );
   }
@@ -99,6 +112,24 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
           </>
+        )}
+        {isCashier && (
+          <Card>
+            <CardHeader><CardTitle>Shift status</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {shift.data?.shift ? (
+                <>
+                  <p>Open since {new Date(shift.data.shift.openedAt).toLocaleTimeString()}</p>
+                  <p>Expected drawer: <strong>{formatPeso(shift.data.shift.summary.expectedCash)}</strong></p>
+                </>
+              ) : (
+                <p className="text-muted-foreground">{shift.isLoading ? 'Checking…' : 'No open shift'}</p>
+              )}
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/pos/shift">{shift.data?.shift ? 'Manage / Close Shift' : 'Open Shift'}</Link>
+              </Button>
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>

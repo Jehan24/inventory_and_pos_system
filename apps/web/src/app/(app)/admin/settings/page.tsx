@@ -2,14 +2,24 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import {
+  BentoCard,
+  BentoHeader,
+  FintechBadge,
+  FintechButton,
+  FintechCanvas,
+  FintechDialog,
+  FintechIcon,
+  FintechInput,
+  FintechSelect,
+  FintechTBody,
+  FintechTD,
+  FintechTH,
+  FintechTHead,
+  FintechTR,
+  FintechTable,
+} from '@/components/pos/bento';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
-import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table';
 import {
   type DiscountCodeRow,
   useCreateDiscountCode,
@@ -72,42 +82,42 @@ function CodeDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={isNew ? 'New Discount Code' : `Edit ${target.code}`}>
-      <form onSubmit={submit} className="space-y-3">
+    <FintechDialog open onOpenChange={(o) => !o && onClose()} title={isNew ? 'New Discount Code' : `Edit ${target.code}`}>
+      <form onSubmit={submit} className="space-y-3.5">
         {isNew && (
           <div className="space-y-1.5">
-            <Label htmlFor="dc-code">Code</Label>
-            <Input id="dc-code" autoFocus value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. PROMO10" />
+            <Label htmlFor="dc-code" className="text-[#CBD5E1]">Code</Label>
+            <FintechInput id="dc-code" autoFocus value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. PROMO10" />
           </div>
         )}
         <div className="space-y-1.5">
-          <Label htmlFor="dc-desc">Description (optional)</Label>
-          <Input id="dc-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Weekend promo" />
+          <Label htmlFor="dc-desc" className="text-[#CBD5E1]">Description (optional)</Label>
+          <FintechInput id="dc-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Weekend promo" />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label htmlFor="dc-kind">Type</Label>
-            <Select id="dc-kind" value={kind} onChange={(e) => setKind(e.target.value as 'PERCENT' | 'FIXED')}>
+            <Label htmlFor="dc-kind" className="text-[#CBD5E1]">Type</Label>
+            <FintechSelect id="dc-kind" value={kind} onChange={(e) => setKind(e.target.value as 'PERCENT' | 'FIXED')}>
               <option value="PERCENT">Percent (%)</option>
               <option value="FIXED">Fixed Amount (PHP)</option>
-            </Select>
+            </FintechSelect>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="dc-val">{kind === 'PERCENT' ? 'Percent' : 'Amount (PHP)'}</Label>
-            <Input id="dc-val" type="number" step="0.01" min="0.01" value={value} onChange={(e) => setValue(e.target.value)} />
+            <Label htmlFor="dc-val" className="text-[#CBD5E1]">{kind === 'PERCENT' ? 'Percent' : 'Amount (PHP)'}</Label>
+            <FintechInput id="dc-val" type="number" step="0.01" min="0.01" value={value} onChange={(e) => setValue(e.target.value)} className="tabular-nums" />
           </div>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-          Active (usable at POS)
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#273442] bg-[#1B2633] px-3.5 py-2.5 text-sm text-[#F1F5F9]">
+          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="accent-[#38BDF8]" />
+          <span>Active (usable at POS)</span>
         </label>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={create.isPending || update.isPending}>Save</Button>
+        {error && <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-3 py-2 text-sm text-[#FCA5A5]">{error}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <FintechButton type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</FintechButton>
+          <FintechButton type="submit" variant="primary" size="sm" disabled={create.isPending || update.isPending}>Save</FintechButton>
         </div>
       </form>
-    </Dialog>
+    </FintechDialog>
   );
 }
 
@@ -159,86 +169,147 @@ export default function SettingsPage() {
     }
   }
 
+  const activeCodeCount = codes.data?.filter((c) => c.active).length ?? 0;
+
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Settings</h1>
+    <FintechCanvas>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#F1F5F9]">Settings</h1>
+            {codes.data && (
+              <FintechBadge tone="accent" className="tabular-nums">
+                {activeCodeCount} active code{activeCodeCount === 1 ? '' : 's'}
+              </FintechBadge>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-[#94A3B8]">
+            Manage store receipt branding, tax and reorder defaults, SMS alerts, and POS promo codes.
+          </p>
+        </div>
+      </div>
 
-      <Card className="max-w-2xl">
-        <CardHeader><CardTitle>Store Configuration (FR-30)</CardTitle></CardHeader>
-        <CardContent>
-          {settings.isLoading && <p className="text-sm text-muted-foreground">Loading settings…</p>}
-          {settings.isError && <p className="text-sm text-destructive">{errorMessage(settings.error)}</p>}
-          {settings.data && (
-            <form onSubmit={onSaveSettings} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="s-name">Store Name (printed on receipts)</Label>
-                <Input id="s-name" value={storeName} onChange={(e) => setStoreName(e.target.value)} />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-12">
+        {/* LEFT COLUMN: Store Configuration */}
+        <BentoCard className="lg:col-span-5">
+          <BentoHeader
+            icon={<FintechIcon.Settings />}
+            title="Store Configuration (FR-30)"
+            subtitle="Receipt header, VAT percentage, reorder threshold, and SMS alert number"
+          />
+          <div className="p-5">
+            {settings.isLoading && <p className="text-sm text-[#94A3B8]">Loading settings…</p>}
+            {settings.isError && <p className="text-sm text-[#FCA5A5]">{errorMessage(settings.error)}</p>}
+            {settings.data && (
+              <form onSubmit={onSaveSettings} className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="s-vat">VAT Rate (%)</Label>
-                  <Input id="s-vat" type="number" step="0.01" min="0" max="100" value={vatRate} onChange={(e) => setVatRate(e.target.value)} />
+                  <Label htmlFor="s-name" className="text-[#CBD5E1]">Store Name (printed on receipts)</Label>
+                  <FintechInput id="s-name" value={storeName} onChange={(e) => setStoreName(e.target.value)} />
+                </div>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="s-vat" className="text-[#CBD5E1]">VAT Rate (%)</Label>
+                    <FintechInput id="s-vat" type="number" step="0.01" min="0" max="100" value={vatRate} onChange={(e) => setVatRate(e.target.value)} className="tabular-nums" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="s-reorder" className="text-[#CBD5E1]">Default Reorder Level</Label>
+                    <FintechInput id="s-reorder" type="number" min="0" value={defaultReorderLevel} onChange={(e) => setDefaultReorderLevel(e.target.value)} className="tabular-nums" />
+                  </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="s-reorder">Default Reorder Level</Label>
-                  <Input id="s-reorder" type="number" min="0" value={defaultReorderLevel} onChange={(e) => setDefaultReorderLevel(e.target.value)} />
+                  <Label htmlFor="s-sms" className="text-[#CBD5E1]">Owner SMS Alert Number (FR-13)</Label>
+                  <FintechInput id="s-sms" value={smsAlertNumber} onChange={(e) => setSmsAlertNumber(e.target.value)} placeholder="e.g. 09171234567" />
+                  <p className="text-xs text-[#94A3B8]">Leave blank to pause low-stock SMS alerts.</p>
                 </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="s-sms">Owner SMS Alert Number (FR-13)</Label>
-                <Input id="s-sms" value={smsAlertNumber} onChange={(e) => setSmsAlertNumber(e.target.value)} placeholder="e.g. 09171234567" />
-                <p className="text-xs text-muted-foreground">Leave blank to pause low-stock SMS alerts.</p>
-              </div>
-              {savedMsg && <p role="status" className="rounded-md bg-green-50 p-2 text-sm text-green-800">{savedMsg}</p>}
-              {errMsg && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-800">{errMsg}</p>}
-              <Button type="submit" disabled={saveSettings.isPending}>
-                {saveSettings.isPending ? 'Saving…' : 'Save Settings'}
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+                {savedMsg && (
+                  <p role="status" className="rounded-xl border border-[#22C55E]/35 bg-[#22C55E]/10 px-3.5 py-2.5 text-sm text-[#DCFCE7]">
+                    {savedMsg}
+                  </p>
+                )}
+                {errMsg && (
+                  <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-3.5 py-2.5 text-sm text-[#FCA5A5]">
+                    {errMsg}
+                  </p>
+                )}
+                <FintechButton type="submit" variant="primary" size="lg" className="w-full sm:w-auto" disabled={saveSettings.isPending}>
+                  {saveSettings.isPending ? 'Saving…' : 'Save Settings'}
+                </FintechButton>
+              </form>
+            )}
+          </div>
+        </BentoCard>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle>Discount Codes (FR-17, FR-30)</CardTitle>
-          <Button size="sm" onClick={() => setDialogTarget('new')}>+ New Code</Button>
-        </CardHeader>
-        <CardContent className="p-0">
-          {codes.isLoading && <p className="p-4 text-sm text-muted-foreground">Loading discount codes…</p>}
-          {codes.isError && <p className="p-4 text-sm text-destructive">{errorMessage(codes.error)}</p>}
-          {codes.data && (
-            <Table>
-              <THead><TR><TH>Code</TH><TH>Description</TH><TH>Type</TH><TH className="text-right">Value</TH><TH>Status</TH><TH /></TR></THead>
-              <TBody>
-                {codes.data.map((c) => (
-                  <TR key={c.id}>
-                    <TD className="font-mono font-medium">{c.code}</TD>
-                    <TD className="text-sm text-muted-foreground">{c.description ?? '—'}</TD>
-                    <TD>{c.kind === 'PERCENT' ? 'Percent' : 'Fixed'}</TD>
-                    <TD className="text-right">{c.kind === 'PERCENT' ? `${Number(c.value)}%` : formatPeso(c.value)}</TD>
-                    <TD><Badge tone={c.active ? 'green' : 'gray'}>{c.active ? 'Active' : 'Disabled'}</Badge></TD>
-                    <TD className="space-x-2 whitespace-nowrap text-right">
-                      <Button size="sm" variant="outline" onClick={() => setDialogTarget(c)}>Edit</Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={updateCode.isPending}
-                        onClick={() => void updateCode.mutateAsync({ id: c.id, active: !c.active })}
-                      >
-                        {c.active ? 'Disable' : 'Enable'}
-                      </Button>
-                    </TD>
-                  </TR>
-                ))}
-                {codes.data.length === 0 && <TR><TD colSpan={6} className="text-muted-foreground">No discount codes yet.</TD></TR>}
-              </TBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+        {/* RIGHT COLUMN: Discount Code Management */}
+        <BentoCard className="lg:col-span-7">
+          <BentoHeader
+            icon={<FintechIcon.Tag />}
+            title="Discount Codes (FR-17, FR-30)"
+            subtitle="Promotional percentage or fixed PHP codes validated at POS checkout"
+            action={
+              <FintechButton size="sm" variant="primary" onClick={() => setDialogTarget('new')}>
+                + New Code
+              </FintechButton>
+            }
+          />
+          <div>
+            {codes.isLoading && <p className="p-5 text-sm text-[#94A3B8]">Loading discount codes…</p>}
+            {codes.isError && <p className="p-5 text-sm text-[#FCA5A5]">{errorMessage(codes.error)}</p>}
+            {codes.data && (
+              <FintechTable>
+                <FintechTHead>
+                  <FintechTR className="hover:bg-transparent">
+                    <FintechTH>Code</FintechTH>
+                    <FintechTH>Description</FintechTH>
+                    <FintechTH>Type</FintechTH>
+                    <FintechTH className="text-right">Value</FintechTH>
+                    <FintechTH>Status</FintechTH>
+                    <FintechTH className="text-right">Actions</FintechTH>
+                  </FintechTR>
+                </FintechTHead>
+                <FintechTBody>
+                  {codes.data.map((c) => (
+                    <FintechTR key={c.id} className={!c.active ? 'opacity-60' : undefined}>
+                      <FintechTD className="font-mono font-semibold text-[#38BDF8]">{c.code}</FintechTD>
+                      <FintechTD className="text-xs text-[#94A3B8]">{c.description ?? '—'}</FintechTD>
+                      <FintechTD>
+                        <FintechBadge tone="neutral">{c.kind === 'PERCENT' ? 'Percent' : 'Fixed'}</FintechBadge>
+                      </FintechTD>
+                      <FintechTD className="text-right font-semibold tabular-nums text-[#F1F5F9]">
+                        {c.kind === 'PERCENT' ? `${Number(c.value)}%` : formatPeso(c.value)}
+                      </FintechTD>
+                      <FintechTD>
+                        <FintechBadge tone={c.active ? 'success' : 'neutral'}>
+                          {c.active ? 'Active' : 'Disabled'}
+                        </FintechBadge>
+                      </FintechTD>
+                      <FintechTD className="space-x-2 whitespace-nowrap text-right">
+                        <FintechButton size="sm" variant="secondary" onClick={() => setDialogTarget(c)}>Edit</FintechButton>
+                        <FintechButton
+                          size="sm"
+                          variant={c.active ? 'dangerSoft' : 'secondary'}
+                          disabled={updateCode.isPending}
+                          onClick={() => void updateCode.mutateAsync({ id: c.id, active: !c.active })}
+                        >
+                          {c.active ? 'Disable' : 'Enable'}
+                        </FintechButton>
+                      </FintechTD>
+                    </FintechTR>
+                  ))}
+                  {codes.data.length === 0 && (
+                    <FintechTR className="hover:bg-transparent">
+                      <FintechTD colSpan={6} className="py-10 text-center text-[#94A3B8]">
+                        No discount codes yet.
+                      </FintechTD>
+                    </FintechTR>
+                  )}
+                </FintechTBody>
+              </FintechTable>
+            )}
+          </div>
+        </BentoCard>
+      </div>
 
       {dialogTarget && <CodeDialog target={dialogTarget} onClose={() => setDialogTarget(null)} />}
-    </div>
+    </FintechCanvas>
   );
 }

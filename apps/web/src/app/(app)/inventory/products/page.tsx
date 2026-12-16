@@ -2,6 +2,23 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
+import {
+  BentoCard,
+  BentoHeader,
+  FintechBadge,
+  FintechButton,
+  FintechCanvas,
+  FintechDialog,
+  FintechIcon,
+  FintechInput,
+  FintechSelect,
+  FintechTBody,
+  FintechTD,
+  FintechTH,
+  FintechTHead,
+  FintechTR,
+  FintechTable,
+} from '@/components/pos/bento';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,7 +34,15 @@ import { formatPeso } from '@/lib/format';
 
 const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
 
-function ProductDialog({ product, onClose }: { product: Product | null; onClose: () => void }) {
+function ProductDialog({
+  product,
+  onClose,
+  variant = 'default',
+}: {
+  product: Product | null;
+  onClose: () => void;
+  variant?: 'default' | 'fintech';
+}) {
   const categories = useCategories();
   const suppliers = useSuppliers();
   const save = useSaveProduct();
@@ -82,30 +107,57 @@ function ProductDialog({ product, onClose }: { product: Product | null; onClose:
     }
   }
 
+  const isFintech = variant === 'fintech';
+  const DialogShell = isFintech ? FintechDialog : Dialog;
+  const FieldInput = isFintech ? FintechInput : Input;
+  const FieldSelect = isFintech ? FintechSelect : Select;
+  const labelClass = isFintech ? 'text-[#CBD5E1]' : undefined;
+
   const text = (key: keyof typeof f, label: string, extra: { type?: string; inputMode?: 'decimal' | 'numeric'; placeholder?: string } = {}) => (
     <div className="space-y-1.5">
-      <Label htmlFor={`p-${key}`}>{label}</Label>
-      <Input id={`p-${key}`} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} {...extra} />
+      <Label htmlFor={`p-${key}`} className={labelClass}>{label}</Label>
+      <FieldInput id={`p-${key}`} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} {...extra} />
     </div>
   );
 
   return (
-    <Dialog open wide onOpenChange={(o) => !o && onClose()} title={product ? `Edit ${product.name}` : 'New product'}
-      description="Stock quantity is changed through Stock-In and Adjustments, not here.">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="p-barcode">Barcode (scan or type)</Label>
+    <DialogShell
+      open
+      wide
+      onOpenChange={(o) => !o && onClose()}
+      title={product ? `Edit ${product.name}` : 'New product'}
+      description="Stock quantity is changed through Stock-In and Adjustments, not here."
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <div className={isFintech ? 'space-y-2 rounded-xl border border-[#273442] bg-[#1B2633] p-3.5' : 'space-y-1.5'}>
+          <Label htmlFor="p-barcode" className={labelClass}>Barcode (scan or type)</Label>
           <div className="flex gap-2">
-            <Input
+            <FieldInput
               id="p-barcode" autoFocus={!product} inputMode="numeric" value={f.barcode}
               onChange={(e) => setF({ ...f, barcode: e.target.value })}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void runLookup(); } }}
             />
-            <Button type="button" variant="outline" disabled={lookup.isPending} onClick={runLookup}>
-              {lookup.isPending ? 'Looking up…' : 'Look up'}
-            </Button>
+            {isFintech ? (
+              <FintechButton type="button" variant="secondary" disabled={lookup.isPending} onClick={runLookup}>
+                {lookup.isPending ? 'Looking up…' : 'Look up'}
+              </FintechButton>
+            ) : (
+              <Button type="button" variant="outline" disabled={lookup.isPending} onClick={runLookup}>
+                {lookup.isPending ? 'Looking up…' : 'Look up'}
+              </Button>
+            )}
           </div>
-          {lookupMsg && <p className={`text-xs ${lookupMsg.tone === 'ok' ? 'text-green-700' : 'text-orange-700'}`}>{lookupMsg.text}</p>}
+          {lookupMsg && (
+            <p
+              className={
+                isFintech
+                  ? `text-xs ${lookupMsg.tone === 'ok' ? 'text-[#22C55E]' : 'text-[#F59E0B]'}`
+                  : `text-xs ${lookupMsg.tone === 'ok' ? 'text-green-700' : 'text-orange-700'}`
+              }
+            >
+              {lookupMsg.text}
+            </p>
+          )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {text('sku', 'SKU (optional if barcode given)')}
@@ -113,32 +165,52 @@ function ProductDialog({ product, onClose }: { product: Product | null; onClose:
           {text('brand', 'Brand')}
           {text('size', 'Size / quantity (e.g. 155 g)')}
           <div className="space-y-1.5">
-            <Label htmlFor="p-cat">Category</Label>
-            <Select id="p-cat" value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>
+            <Label htmlFor="p-cat" className={labelClass}>Category</Label>
+            <FieldSelect id="p-cat" value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>
               <option value="">Select…</option>
               {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
+            </FieldSelect>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="p-sup">Supplier</Label>
-            <Select id="p-sup" value={f.supplierId} onChange={(e) => setF({ ...f, supplierId: e.target.value })}>
+            <Label htmlFor="p-sup" className={labelClass}>Supplier</Label>
+            <FieldSelect id="p-sup" value={f.supplierId} onChange={(e) => setF({ ...f, supplierId: e.target.value })}>
               <option value="">None</option>
               {suppliers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </Select>
+            </FieldSelect>
           </div>
           {text('unit', 'Unit (pc, can, kg…)')}
           {text('reorderLevel', 'Reorder level', { inputMode: 'numeric', placeholder: 'Default from settings' })}
           {text('costPrice', 'Cost price (₱)', { inputMode: 'decimal' })}
           {text('sellingPrice', 'Selling price (₱)', { inputMode: 'decimal' })}
         </div>
-        {categories.data?.length === 0 && <p className="text-xs text-orange-700">No categories yet. Add one in Categories &amp; Suppliers first.</p>}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save product'}</Button>
+        {categories.data?.length === 0 && (
+          <p className={isFintech ? 'text-xs text-[#F59E0B]' : 'text-xs text-orange-700'}>
+            No categories yet. Add one in Categories &amp; Suppliers first.
+          </p>
+        )}
+        {error && (
+          <p
+            role="alert"
+            className={isFintech ? 'rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-3 py-2 text-sm text-[#FCA5A5]' : 'text-sm text-destructive'}
+          >
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2 pt-1">
+          {isFintech ? (
+            <>
+              <FintechButton type="button" variant="ghost" onClick={onClose}>Cancel</FintechButton>
+              <FintechButton type="submit" variant="primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save product'}</FintechButton>
+            </>
+          ) : (
+            <>
+              <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+              <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save product'}</Button>
+            </>
+          )}
         </div>
       </form>
-    </Dialog>
+    </DialogShell>
   );
 }
 
@@ -175,6 +247,180 @@ export default function ProductsPage() {
   }
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+  const isAdmin = user?.role === 'ADMIN';
+
+  if (isAdmin) {
+    return (
+      <FintechCanvas>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#F1F5F9]">Products</h1>
+              {data && (
+                <FintechBadge tone="accent" className="tabular-nums">
+                  {data.total} product{data.total === 1 ? '' : 's'}
+                </FintechBadge>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-[#94A3B8]">
+              Manage catalog identifiers, categories, cost &amp; selling prices, and archive status.
+            </p>
+          </div>
+          <FintechButton variant="primary" className="gap-2" onClick={() => setDialog({ product: null })}>
+            <FintechIcon.Plus />
+            <span>New product</span>
+          </FintechButton>
+        </div>
+
+        {/* Search & Filters Bento Card */}
+        <BentoCard className="p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-1 flex-wrap items-center gap-3">
+              <div className="relative w-full sm:max-w-sm">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8]">
+                  <FintechIcon.Search />
+                </span>
+                <FintechInput
+                  className="h-10 pl-10 pr-14 text-sm"
+                  placeholder="Search name, barcode, SKU, brand…"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-0.5 text-xs font-medium text-[#94A3B8] hover:bg-[#1B2633] hover:text-[#F1F5F9]"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <FintechSelect
+                className="h-10 w-full sm:max-w-[13rem]"
+                value={categoryId}
+                onChange={(e) => { setCategoryId(e.target.value); setPage(1); }}
+              >
+                <option value="">All categories</option>
+                {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </FintechSelect>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#273442] bg-[#1B2633] px-3.5 py-2 text-xs font-medium text-[#CBD5E1]">
+              <input
+                type="checkbox"
+                checked={includeArchived}
+                onChange={(e) => { setIncludeArchived(e.target.checked); setPage(1); }}
+                className="accent-[#38BDF8]"
+              />
+              <span>Show archived</span>
+            </label>
+          </div>
+        </BentoCard>
+
+        {message && (
+          <p role="alert" className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/12 px-4 py-3 text-sm text-[#FCA5A5]">
+            {message}
+          </p>
+        )}
+
+        {/* Product Table Bento Card */}
+        <BentoCard>
+          <BentoHeader
+            icon={<FintechIcon.Box />}
+            title="Product Catalog"
+            subtitle="Stock quantity is updated through Stock-In and Adjustments"
+            action={
+              data && (
+                <span className="text-xs tabular-nums text-[#94A3B8]">
+                  Page {page} of {totalPages}
+                </span>
+              )
+            }
+          />
+          <div>
+            {isLoading && <p className="p-5 text-sm text-[#94A3B8]">Loading…</p>}
+            {isError && <p className="p-5 text-sm text-[#FCA5A5]">{errorMessage(error)}</p>}
+            {data && (
+              <FintechTable>
+                <FintechTHead>
+                  <FintechTR className="hover:bg-transparent">
+                    <FintechTH>Product</FintechTH>
+                    <FintechTH>Barcode / SKU</FintechTH>
+                    <FintechTH>Category</FintechTH>
+                    <FintechTH className="text-right">Cost</FintechTH>
+                    <FintechTH className="text-right">Price</FintechTH>
+                    <FintechTH className="text-right">Stock</FintechTH>
+                    <FintechTH className="text-right">Reorder</FintechTH>
+                    <FintechTH className="text-right">Actions</FintechTH>
+                  </FintechTR>
+                </FintechTHead>
+                <FintechTBody>
+                  {data.items.map((p) => (
+                    <FintechTR key={p.id} className={p.archived ? 'opacity-55' : ''}>
+                      <FintechTD>
+                        <div className="flex flex-wrap items-center gap-2 font-medium text-[#F1F5F9]">
+                          <span>{p.name}</span>
+                          {p.archived && <FintechBadge tone="neutral">Archived</FintechBadge>}
+                        </div>
+                        <div className="text-xs text-[#94A3B8]">{[p.brand, p.size].filter(Boolean).join(' · ')}</div>
+                      </FintechTD>
+                      <FintechTD>
+                        <div className="font-mono text-xs text-[#F1F5F9]">{p.barcode ?? '—'}</div>
+                        <div className="font-mono text-[11px] text-[#94A3B8]">{p.sku ?? ''}</div>
+                      </FintechTD>
+                      <FintechTD>
+                        <FintechBadge tone="neutral">{p.category.name}</FintechBadge>
+                      </FintechTD>
+                      <FintechTD className="text-right tabular-nums text-[#94A3B8]">{formatPeso(p.costPrice)}</FintechTD>
+                      <FintechTD className="text-right font-semibold tabular-nums text-[#38BDF8]">{formatPeso(p.sellingPrice)}</FintechTD>
+                      <FintechTD
+                        className={
+                          p.stockQty <= 0
+                            ? 'text-right font-semibold tabular-nums text-[#EF4444]'
+                            : p.stockQty <= p.reorderLevel
+                              ? 'text-right font-semibold tabular-nums text-[#F59E0B]'
+                              : 'text-right tabular-nums text-[#F1F5F9]'
+                        }
+                      >
+                        {p.stockQty} {p.unit}
+                      </FintechTD>
+                      <FintechTD className="text-right tabular-nums text-[#94A3B8]">{p.reorderLevel}</FintechTD>
+                      <FintechTD className="space-x-2 whitespace-nowrap text-right">
+                        <FintechButton size="sm" variant="secondary" onClick={() => setDialog({ product: p })}>Edit</FintechButton>
+                        <FintechButton size="sm" variant={p.archived ? 'secondary' : 'dangerSoft'} onClick={() => toggleArchive(p)}>
+                          {p.archived ? 'Restore' : 'Archive'}
+                        </FintechButton>
+                      </FintechTD>
+                    </FintechTR>
+                  ))}
+                  {data.items.length === 0 && (
+                    <FintechTR className="hover:bg-transparent">
+                      <FintechTD colSpan={8} className="py-10 text-center text-[#94A3B8]">No products found.</FintechTD>
+                    </FintechTR>
+                  )}
+                </FintechTBody>
+              </FintechTable>
+            )}
+          </div>
+
+          {data && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#273442] px-5 py-3.5 text-xs text-[#94A3B8]">
+              <span className="tabular-nums">{data.total} product(s)</span>
+              <div className="flex items-center gap-2">
+                <FintechButton size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</FintechButton>
+                <span className="px-1 tabular-nums">Page {page} of {totalPages}</span>
+                <FintechButton size="sm" variant="secondary" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</FintechButton>
+              </div>
+            </div>
+          )}
+        </BentoCard>
+
+        {dialog && <ProductDialog key={dialog.product?.id ?? 'new'} product={dialog.product} onClose={() => setDialog(null)} variant="fintech" />}
+      </FintechCanvas>
+    );
+  }
 
   return (
     <div className="space-y-4">
